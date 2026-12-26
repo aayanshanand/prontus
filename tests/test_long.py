@@ -271,3 +271,34 @@ def test_a_spot_on_a_screen_that_has_changed_is_not_clicked():
 
     assert not _moved(Snapshot("Mail", "(3) Inbox"), Snapshot("Mail", "(4) Inbox"))
     assert _moved(Snapshot("Mail", "Inbox"), Snapshot("Mail", "New message")) and _moved(Snapshot("Mail"), Snapshot("Notes"))
+
+
+def _web(brain, controls, title="Acme"):
+    backend = SimBackend([SimApp("Safari", controls, title=title)])
+    backend.live = True
+    return Engine(backend, brain)
+
+
+def test_a_click_on_a_page_that_does_nothing_is_not_called_done():
+    brain = Scripted({"steps": [{"do": "click", "id": 0}], "status": "done", "say": "Pricing is open."},
+                     {"steps": [], "status": "done", "say": "The Pricing link does not open anything."})
+    result = _web(brain, [("link", "Pricing")]).run("open the pricing of this product for me please")
+    assert "changed nothing" in brain.asked[1] and "Try another way" in brain.asked[1]
+    assert result.message == "The Pricing link does not open anything."
+
+
+def test_an_address_that_is_not_there_is_said_to_the_model():
+    brain = Scripted({"steps": [{"do": "url", "text": "https://example.com/prices"}], "status": "done", "say": "Open."},
+                     {"steps": [], "status": "done", "say": "There is no such page."})
+    engine = _web(brain, [("heading", "404 Page not found")])
+    engine.confirm = lambda *a: True
+    engine.run("show me what the Acme plans cost these days")
+    assert "a page that is not there" in brain.asked[1]
+
+
+def test_a_button_that_sends_is_never_offered_a_second_try():
+    brain = Scripted({"steps": [{"do": "click", "id": 0}], "status": "done", "say": "Sent."})
+    engine = _web(brain, [("button", "Send")])
+    engine.confirm = lambda *a: True
+    engine.run("send this message now")
+    assert len(brain.asked) <= 1

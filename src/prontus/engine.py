@@ -46,7 +46,7 @@ from prontus.listen import right_names
 from prontus.machine import Machine
 from prontus.memory import Lessons, Memory
 from prontus.personal import Me
-from prontus.planners.base import ACTIONABLE, Ask, BadReply, End, Planner, PlannerError, news
+from prontus.planners.base import ACTIONABLE, Ask, BadReply, End, Planner, PlannerError, language, news
 from prontus.power import speed_test
 from prontus.reading import OWN, Reader
 from prontus.reading import _get as fetch_raw
@@ -733,6 +733,7 @@ class Engine:
         proved = False        # a long task was asked what on the screen shows that each part is done
         muddled, wrong = 0, ""  # replies that were not steps, one after another
         dropped = 0           # times in a row that the model failed in the middle of the work
+        dead = 0              # clicks and addresses on the web that led nowhere
         while rounds < most and time.monotonic() - began < longest:
             rounds += 1
             self.emit("thinking", self.by if hasattr(self.planner, "used") else "")
@@ -926,6 +927,14 @@ class Engine:
                     continue
             if end.status == "ask":
                 return Result(False, "planner", end.say or "I need more detail.", everything, model_calls=rounds)
+            # On a website: act, look at what came of it, and go another way if that was nothing.
+            stuck = self._led_nowhere(done, snap) if end.status in {"done", "continue"} and not explain else ""
+            if stuck:
+                dead, clean_run = dead + 1, False
+                notes.append(f"{stuck} Try another way: a control with a similar name, the site's menu, its search box, scrolling, cmd+f, or a url step straight to the page")
+                hard = hard or dead >= 2
+                if end.status == "done" and dead <= 2:
+                    checked, end = True, End("continue", end.say)
             if end.status == "done" and not checked and opened_only(request, done) and not (
                     self.goals.now and wants_playing(wish(self.goals.now, request)) and searched_youtube(done)) and getattr(self.backend, "live", True):
                 checked, end = True, End("continue", end.say)  # a page was opened, but more was asked: look before calling it done
@@ -985,6 +994,8 @@ class Engine:
                 break  # "continue" with nothing done would loop forever
             old = snap
             snap, image = self._same_app(), None
+            if stuck and image is None and getattr(self.planner, "sees", False):
+                image, scale, origin = self._photo(notes)  # the list did not tell it, so let it see
             if any(s.kind not in {"read", "wait", "point", "draw"} for s in done):
                 acted_on = old
                 there = " ".join(e.label for e in snap.elements).lower()
@@ -1003,6 +1014,31 @@ class Engine:
         element = snap.by_id(step.id) if step.id is not None else None
         label = element.label if element is not None else step.label
         return label if safety.sends(label) and getattr(self.backend, "live", True) else ""
+
+    def _led_nowhere(self, done: list[Step], before: Snapshot) -> str:
+        """What to tell the model when the last thing it did on a web page changed nothing, or the address is not there."""
+        if not done or before.app.lower() not in BROWSERS or not getattr(self.backend, "live", True):
+            return ""
+        last = done[-1]
+        pressed = last.kind == "click" and last.role in {"link", "button", "tab", "menuitem"}
+        if not (pressed or last.kind == "url"):
+            return ""
+        self._after(last, last=True)
+        try:
+            now = self.backend.snapshot()
+        except ActionFailed:
+            return ""
+        if last.kind == "url":
+            words = [now.title, *(e.label for e in now.elements if e.role in {"text", "heading"} and len(e.label) < 80)]
+            return "That address led to a page that is not there." if any(_LOST.search(w) for w in words) else ""
+
+        def shows(view: Snapshot) -> tuple:
+            return view.app, view.title, tuple((e.role, e.label, e.value[:80]) for e in view.elements)
+
+        if shows(now) != shows(before) or safety.sends(last.label) or self._eyes is not None and self._eyes.flashed(lambda words: False):
+            return ""  # something happened, or it sends and must never be tried twice
+        return (f"Clicking “{last.label}” changed nothing that can be read. If it did take effect, such as a copy or a switch, say done; "
+                "do not click it again.")
 
     def _went_wrong(self, done: list[Step], before: Snapshot) -> str:
         """An error message that the last click brought up. "Saved" is only true if the screen does not say otherwise."""
@@ -1065,7 +1101,8 @@ class Engine:
         finally:
             self.painter.show(None)
         self._check()
-        what = re.sub(r"^.*?\b(?:draw|sketch|paint|dro)\b(?: me)?(?: an?| the)? |\b(?:in|on|into) (?:a |the |my |new )*(?:note\w*|pages|keynote|freeform|word)\b.*$", "", request, flags=re.I).strip(" .!") or "picture"
+        what = re.sub(r"^.*?\b(?:draw|sketch|paint|dro)\b(?: me)?(?: an?| the)? |\b(?:in|on|into) (?:a |the |my |new )*(?:note\w*|pages|keynote|freeform|word)\b.*$", "", request, flags=re.I).strip(" .!")
+        what = re.sub(r"\s+(?:here|yahan|on this page|in this)$", "", what, flags=re.I) or "picture"
         self._app = self.backend.glance().app
         steps = [*self._canvas(request), Step("sketch", label=what[:60], keys="picture", text=svg)]
         drawn = time.perf_counter() - self._t0
@@ -1076,7 +1113,11 @@ class Engine:
             print(f"Drawn by {self.painter.by} in {drawn:.0f} s, but it did not go in: {str(e)[:160]}", flush=True)
             raise
         print(f"Drawn by {self.painter.by} in {drawn:.0f} s.", flush=True)
-        return Result(True, "planner", f"Drew {what[:60]}.", done, model_calls=2)
+        said = f"Drew {what[:60]}."
+        if instead := self.painter.instead:  # a character of somebody else's was not copied, and they are told so
+            said = (f"Woh character kisi aur ka hai, isliye copy nahi kiya. Apna naya banaya: {instead}." if language(request).startswith("Hin")
+                    else f"I don't copy characters that belong to someone else, so I drew my own instead: {instead}.")
+        return Result(True, "planner", said, done, model_calls=2)
 
     def look_out(self, what: str) -> str:
         """Set by the bar: starts watching the window in front for this."""
@@ -1489,6 +1530,8 @@ def _card_for(steps: list[Step]) -> dict | None:
             return cards.reminder(s.text, moment, at) if s.kind == "remind" else cards.event(s.text, at, s.amount)
     return None
 
+
+_LOST = re.compile(r"\b404\b|page not found|page (?:you requested )?(?:does not|doesn.t|could not be) (?:exist|found)|this page isn.t available|site can.t be reached|ERR_[A-Z_]{4,}", re.I)
 
 # "and the second one" only means something after what was said before, so it is not worth learning.
 _REFERS = re.compile(r"^(and|also|then|no|not|instead|actually|aur|phir|nahi)\b|\b(same|again|other|another|second|third|one|ones|too|else|earlier|before|wahi|dusra|doosra)\b", re.I)

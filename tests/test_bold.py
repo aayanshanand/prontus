@@ -124,3 +124,23 @@ def test_the_drawing_can_be_watched_while_it_is_written():
     counts = [len(artist.read(s)[0]) for s in seen]
     assert len(seen) >= 4 and counts[:3] == sorted(counts[:3]) and all(s.endswith("</svg>") for s in seen)
     assert so_far("thinking <sv") is None and so_far('<svg viewBox="0 0 9 9"><defs>') is None
+
+
+def test_a_character_that_is_not_copied_is_said_out_loud():
+    from prontus.backends.sim import SimApp, SimBackend
+    from prontus.engine import Engine
+    from prontus.planners.base import End
+
+    class Never:
+        name, sees, about = "never", False, ""
+
+        def plan(self, ask):
+            yield End("failed", "asked")
+
+    own = SVG.replace(">", "><!-- instead: a round orange robot cat of my own -->", 1)
+    told = []
+    engine = Engine(SimBackend([SimApp("Finder", []), SimApp("Notes", [("field", "Note")])]), Never(), on_event=lambda kind, text: told.append(text))
+    engine.painter = Painter([lambda s, b, said: said(own) or own], render=lambda svg: b"")
+    result = engine.run("draw Doraemon in notes")
+    assert "don't copy characters" in result.message and "round orange robot cat" in result.message
+    assert any("Drawing my own instead" in t for t in told)

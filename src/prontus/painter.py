@@ -24,7 +24,7 @@ Quality is everything. Take your time over proportions, silhouette and pose befo
 - A limited, rich palette that suits the subject, true to its natural colours unless they ask otherwise. Outlines, if any, of one consistent weight, in a dark tone of the fill, not pure black.
 - Eyes, hands, wheels, letters and other things people look at first get the most care. Eyes look the same way and have a highlight.
 - A simple, quiet background that supports the subject, covering the whole page.
-- Asked for a known character, brand or logo: draw an original one of the same kind of your own invention instead, with none of its features, names or lettering.
+- Asked for a known character, brand or logo: draw an original one of the same kind of your own invention instead, with none of its features, names or lettering. Keep the kind (a robot cat stays a robot cat), and make the first thing\n  inside <svg> this comment: <!-- instead: WHAT YOU DREW, in a few words -->
 - Only: g, path, circle, ellipse, rect, line, polyline, polygon, text, defs, linearGradient, radialGradient, stop, clipPath. No filters, images, links, style sheets or scripts. Every number with one decimal at most.
 Answer with the SVG only, starting with <svg."""
 LOOK = """This is how your drawing looks now. The request was: {request}
@@ -66,6 +66,12 @@ def so_far(text: str) -> tuple[str, int] | None:
     return (text[start:end] + "".join(f"</{name}>" for name, _ in reversed(nest)), shapes) if nest else (text[start:end], shapes)
 
 
+def instead_of(text: str) -> str:
+    """What was drawn in place of a character that belongs to someone, as the drawing itself says it."""
+    found = re.search(r"<!--\s*instead:\s*([^<>\n]{3,90}?)\s*-->", text, re.I)
+    return found[1].strip(" .") if found else ""
+
+
 def svg_in(text: str) -> str:
     found = re.search(r"<svg\b.*</svg\s*>", text, re.S)
     if not found:
@@ -80,14 +86,17 @@ class Painter:
     def __init__(self, minds: list[Callable[[str, list[dict], Callable[[str], None]], str]], render: Callable[[str], bytes] | None = None, tell: Callable[[str], None] = lambda text: None):
         self._minds, self._render, self.tell = minds, render or artist.render, tell
         self.show: Callable[[str | None], None] = lambda svg: None  # the drawing so far, each time something was added; None when it is over
-        self.by = ""
+        self.by = self.instead = ""
 
     def _follow(self) -> Callable[[str], None]:
-        text, seen = "", 0
+        text, seen, told = "", 0, False
 
         def more(piece: str) -> None:
-            nonlocal text, seen
+            nonlocal text, seen, told
             text += piece
+            if not told and ">" in piece and (own := instead_of(text)):
+                told = True  # said while it is being drawn, not only afterwards
+                self.tell(f"Drawing my own instead of copying: {own}")
             if ">" in piece and (now := so_far(text)) and now[1] > seen:
                 seen = now[1]
                 self.show(now[0])
@@ -106,9 +115,11 @@ class Painter:
         raise ValueError(why or "no model for drawing is there")
 
     def draw(self, request: str, stopped: Callable[[], bool] = lambda: False) -> str:
+        self.instead = ""
         self.tell("Drawing it")
         began = time.monotonic()
         svg = svg_in(self._ask([{"type": "text", "text": f"Request: {request}"}], seen=True))
+        self.instead = instead_of(svg)
         self.show(svg)
         if stopped() or time.monotonic() - began > AGAIN:
             return svg

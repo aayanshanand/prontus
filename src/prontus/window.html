@@ -117,6 +117,7 @@ const ICONS = {
   settings: "M2.6 4.8h6M11.6 4.8h1.8M2.6 11.2h1.8M7.4 11.2h6M10.1 3.3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM5.9 9.7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
   up: "M5.2 7.2v6H3.1a.6.6 0 0 1-.6-.6V7.8a.6.6 0 0 1 .6-.6zM5.2 7.2 7.6 2.5c.9 0 1.6.7 1.6 1.6v2.2h3a1.2 1.2 0 0 1 1.2 1.4l-.7 4.5a1.2 1.2 0 0 1-1.2 1H5.2",
   down: "M10.8 8.8v-6h2.1a.6.6 0 0 1 .6.6v4.8a.6.6 0 0 1-.6.6zM10.8 8.8 8.4 13.5c-.9 0-1.6-.7-1.6-1.6V9.7h-3a1.2 1.2 0 0 1-1.2-1.4l.7-4.5a1.2 1.2 0 0 1 1.2-1h6.3",
+  guide: "M8 4.2C6.6 3 4.8 2.7 2.6 3v9.4c2.2-.3 4 0 5.4 1.2 1.4-1.2 3.2-1.5 5.4-1.2V3c-2.2-.3-4 0-5.4 1.2zM8 4.2v9.4",
   again: "M13 8a5 5 0 1 1-1.5-3.6L13 5.9M13 2.9v3h-3",
   check: "M3.4 8.4 6.5 11.5 12.6 4.8",
   alert: "M8 5.6v3M8 11.1v.1M7.1 2.9 1.9 12a1 1 0 0 0 .9 1.5h10.4a1 1 0 0 0 .9-1.5L8.9 2.9a1 1 0 0 0-1.8 0z",
@@ -274,6 +275,12 @@ const PAGES = {
       s.learned.length ? [el("h2", {}, "Learned by doing"), el("p.soft.small", {}, "A model worked these out once. Now they run without one."),
         el("div.list", {}, s.learned.map(c => row(text(c.say, `${c.steps} ${c.steps === 1 ? "step" : "steps"}${c.app ? " in " + c.app : ""}, used ${c.uses} times`), sign("remove", "Forget", async () => redraw(await run("forget_learned", {say: c.say}))))))] : null];
   }],
+  guide: ["Guide", "state", s => [
+    head("Guide", "How to get the most out of it."),
+    el("h2", {}, "Shortcuts"), shortcuts(s),
+    el("h2", {}, "Best ways to ask"), el("div.list", {}, WAYS.map(([title, more]) => row(text(title, more)))),
+    thisMac(s),
+    el("p.gap", {}, btn("Run the setup check", () => go("setup")))]],
   apps: ["Apps", "apps", s => [
     head("Apps", `It found ${s.count} apps on this Mac, and learns each one's menus and shortcuts the first time you open it.`),
     el("h2", {}, "AI tools here"), s.ai.length ? el("p", {}, s.ai.join(", ")) : empty("None found."),
@@ -346,15 +353,30 @@ const PAGES = {
         el("p.soft", {}, left ? "Two things have to be on before I can do anything. This page notices by itself when they are." : "Try something harmless first. Watch my pointer do it."),
         left ? null : btn("Open Notes and type hello", () => call("ask", {text: "open Notes and type hello"}), ".go"))),
       el("div.list", {}, s.ready.map(need)),
-      el("p.soft.gap", {}, "Control-Option-Space opens the bar anywhere. Esc twice stops me. I always ask before I send, delete or buy something."), btn("Go to Home", () => go("home"), ".quiet")];
+      thisMac(s), el("h2", {}, "Shortcuts"), shortcuts(s),
+      el("p.soft.gap", {}, "I always ask before I send, delete or buy something, unless you told me to."),
+      el("div.pair", {}, btn("Read the guide", () => go("guide")), btn("Go to Home", () => go("home"), ".quiet"))];
   }],
 };
 const setup = {};
+const WAYS = [
+  ["Say the whole job at once", "“Open Notes, write a shopping list and then open Mail.” Long jobs show their parts and progress."],
+  ["Change your mind while it works", "“No, not that”, “wait”, or “and add my phone number” join the same task."],
+  ["Carry on after a stop", "Say “go on”. An unfinished task is kept, also after a restart."],
+  ["English, Hindi or Hinglish", "“Volume thoda kam karo” works as well as “turn it down”."],
+  ["In a noisy room", "Say “learn my voice” once, or say its name first."],
+  ["Teach it your words", "“When I say good night, turn on dark mode and lock the screen.”"],
+  ["Tell it when it is wrong", "Use thumbs down in History, so it is not done that way again."],
+];
+const shortcuts = s => el("div.list", {}, [...s.keys.map(k => row(text(k.words, ""), el("span.tag", {}, k.keys))), row(text("Stop what it is doing", ""), el("span.tag", {}, "Esc twice"))]);
+const thisMac = s => s.mac.facts.length ? [el("h2", {}, "This Mac"), el("div.list", {}, s.mac.facts.map(f => row(text(f.name, ""), el("span.tag", {}, f.value)))),
+  s.mac.tips.map(t => el("p.soft.small.gap", {}, t))] : null;
 const head = (title, more) => el("div", {}, el("h1", {}, title), el("p.soft.lead", {}, more));
 function need(r) {
   const fix = {access: () => run("permission", {which: "access"}), screen: () => run("permission", {which: "screen"}), model: () => go("models"),
-    voice: async () => { await run("voice"); toast("Downloading the speech model. You can go on using me."); }}[r.id];
-  return row(mark(r.ok, r.must), text(r.title, r.why), r.ok ? null : btn({access: "Open settings", screen: "Allow", model: "Choose", voice: "Download"}[r.id], fix, r.must ? ".go" : ""));
+    voice: async () => { await run("voice"); toast("Downloading the speech model. You can go on using me."); },
+    mic: () => run("permission", {which: "mic"}), mine: () => call("ask", {text: "learn my voice"})}[r.id];
+  return row(mark(r.ok, r.must), text(r.title, r.why), r.ok ? null : btn({access: "Open settings", screen: "Allow", model: "Choose", voice: "Download", mic: "Allow", mine: "Start"}[r.id], fix, r.must ? ".go" : ""));
 }
 function past(r0) {
   const when = new Date(r0.at * 1000), day = when.toDateString() === new Date().toDateString() ? "" : when.toLocaleDateString([], {day: "numeric", month: "short"}) + " ";

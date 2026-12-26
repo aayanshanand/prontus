@@ -254,3 +254,20 @@ def test_a_recited_list_of_names_is_not_a_request():
     assert recited("Orbit Blue Kite Lantern Harbor Meetup", hints)
     for said in ("open YouTube, WhatsApp and Gmail", "Blue Kite Lantern kholo", "open Claude", "WhatsApp Claude"):
         assert not recited(said, hints), said
+
+
+def test_a_long_task_is_checked_before_it_counts_as_done():
+    world = mac()
+    world.live = True
+    brain = Scripted(
+        {"plan": ["Open Notes", "Write", "Open Mail"], "steps": [{"do": "open", "text": "Mail"}], "at": 3, "status": "done", "say": "Done."},
+        {"steps": [], "at": 3, "status": "done", "say": "All of it is there."})
+    result = Engine(world, brain).run("please get all of this ready for me, one thing after another")
+    assert result.ok and result.message == "All of it is there." and "check each part" in brain.asked[1]
+
+
+def test_a_spot_on_a_screen_that_has_changed_is_not_clicked():
+    from prontus.engine import _moved
+
+    assert not _moved(Snapshot("Mail", "(3) Inbox"), Snapshot("Mail", "(4) Inbox"))
+    assert _moved(Snapshot("Mail", "Inbox"), Snapshot("Mail", "New message")) and _moved(Snapshot("Mail"), Snapshot("Notes"))

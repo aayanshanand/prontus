@@ -67,6 +67,11 @@ RETRY_AFTER = 1.0, 5.0, 15.0  # seconds to wait when a model fails in the middle
 _NO_RETRY = re.compile(r"limit|refused|no key|not installed|not downloaded|^Stopped|cannot see|small model", re.I)
 
 
+def _moved(then: Snapshot, now: Snapshot) -> bool:
+    """Whether a spot picked on the old screen may now be something else. Counters in a title, "(3) Inbox", do not count."""
+    return (then.app, re.sub(r"\d+", "", then.title)) != (now.app, re.sub(r"\d+", "", now.title))
+
+
 def _carry_on(goal: Goal) -> str:
     """What the owner can do about a task that stopped halfway. The plan and what was noted are kept."""
     done = f"{goal.at} of {len(goal.parts)} parts are done. " if goal.parts else ""
@@ -597,7 +602,8 @@ class Engine:
         self._planning = True
         try:
             wanted = "; then: ".join([goal.text, *(c for c in goal.changes if not goes_on(c))])
-            return self._plan(f"{wanted}\nYou last said: {goal.reply or 'nothing'}\nThe owner answers yes. Do what you offered, or finish the goal.",
+            return self._plan(f"{wanted}\nYou last said: {goal.reply or 'nothing'}\nThe owner answers yes. Do what you offered, or finish the goal. "
+                              "Look at the screen first, and do not repeat what already took effect, above all nothing that sends, submits or pays.",
                               snap, hard=True)
         finally:
             self._planning = False
@@ -724,6 +730,7 @@ class Engine:
         if design:  # laying out takes more rounds than filling in a form, and the better model
             most, longest, hard = max(most, 32), 2 * longest, hard or len(request.split()) > 4
         blinded = 0           # how often a picture was asked for and there was none
+        proved = False        # a long task was asked what on the screen shows that each part is done
         muddled, wrong = 0, ""  # replies that were not steps, one after another
         dropped = 0           # times in a row that the model failed in the middle of the work
         while rounds < most and time.monotonic() - began < longest:
@@ -947,6 +954,17 @@ class Engine:
                 self._app = self.backend.glance().app
                 snap, image = self._same_app(), None
                 continue
+            if end.status == "done" and goal.parts and not proved and not explain and getattr(self.backend, "live", True):
+                # Saying "done" proves nothing. Once for a long task, each part has to be found on the screen.
+                proved, checked, clean_run = True, True, False
+                self.emit("step", "Checking it")
+                notes.append(f"Before this counts as done, check each part against what is on screen now: {'; '.join(goal.parts)}. "
+                             "If nothing shows that a part happened, do it, or say plainly that it is not done. Never send, submit or pay a second time")
+                if done:
+                    self._after(done[-1], last=True)
+                self._app = self.backend.glance().app
+                snap, image = self._same_app(), None
+                continue
             if end.status == "done":
                 if self.recall and clean_run and not asked and not (self.goals.now and self.goals.now.changes) and not (earlier and _REFERS.search(request)) and rounds <= 2 and not any(s.kind == "read" for s in everything) and image is None and not (rounds > 1 and end.say):
                     self.recall.put(request, start_app, everything)
@@ -1147,6 +1165,8 @@ class Engine:
                 previous = step
                 continue
             if step.x is not None and step.kind in {"click", "double_click", "right_click"}:
+                if previous is None and fresh and _moved(snap, self.backend.glance()):
+                    raise ActionFailed("The window changed while I was thinking, so I did not click on the old spot")
                 step = self._what_is_there(step)
             if step.kind in TARGETED and step.x is None:
                 element, view = self._resolve(step, snap, fresh)

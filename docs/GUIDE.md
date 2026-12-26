@@ -32,6 +32,8 @@ The `prontus` command runs from the folder you cloned, so keep that folder.
 3. Press Control-Option-Space and type `open Notes and type hello`.
 4. If something does not work, run `prontus doctor`.
 
+The app also walks you through first-run setup and has its own **Guide** page.
+
 ## Keys
 
 | Keys | Does |

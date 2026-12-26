@@ -3,7 +3,9 @@ anywhere. `bar` is the running app: it needs `engine`, `cfg`, `ask`, `stop` and 
 
 from __future__ import annotations
 
+import platform
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -60,7 +62,11 @@ class Desk:
     def do_state(self) -> dict:
         engine = self.bar.engine
         return {"name": engine.name, "version": __version__, "ready": self._ready(), "try": TRY, "often": engine.history.favourites(),
-                "recent": list(reversed(engine.history.rows[-4:])), "model": self._thinker(), "busy": self._busy, "owner": engine.me.name}
+                "recent": list(reversed(engine.history.rows[-4:])), "model": self._thinker(), "busy": self._busy, "owner": engine.me.name,
+                "mac": _this_mac(self._cfg.home), "keys": self._keys()}
+
+    def _keys(self) -> list[dict]:
+        return [{"keys": k, "does": v, "words": config.WORDS.get(v, v)} for k, v in self._cfg.keys.items()]
 
     def _thinker(self) -> str:
         main = self._cfg.model_name or {"none": "no model", "claude-code": "Claude"}.get(self._cfg.planner, self._cfg.planner)
@@ -80,6 +86,10 @@ class Desk:
              "Ollama is not running, or the model is not downloaded." if not have else f"{self._cfg.model_name} is not downloaded yet."},
             {"id": "voice", "ok": voice.installed(self._cfg.home, self._cfg.language), "title": "Listen", "must": False,
              "why": "Talk instead of typing. The speech model runs on this Mac (about 650 MB)."},
+            {"id": "mic", "ok": _mic_allowed(), "title": "Hear you", "must": False,
+             "why": "The microphone. It is only open while listening is on."},
+            {"id": "mine", "ok": (self._cfg.home / "voice.json").exists(), "title": "Know your voice", "must": False,
+             "why": "Switch the microphone on, then read eight sentences. Other people and the TV are then ignored."},
             {"id": "screen", "ok": screen, "title": "Look at apps that hide their buttons", "must": False,
              "why": "Only used when an app shows no readable controls. It takes a picture of that window only."},
         ]
@@ -102,6 +112,8 @@ class Desk:
             return {}
         if which == "access":
             _permissions(ask=which)
+        if which == "mic":
+            _ask_mic()  # macOS lists an app only after it has asked once
         _open(f"x-apple.systempreferences:com.apple.preference.security?{PANES[which]}")
         return {}
 
@@ -321,7 +333,7 @@ class Desk:
 
         cfg = self._cfg
         return {"name": cfg.name, "values": {k: getattr(cfg, k) for k in sorted({*SWITCHES, *CHOICES})}, "login": app.starts_at_login(),
-                "keys": [{"keys": k, "does": v, "words": config.WORDS.get(v, v)} for k, v in cfg.keys.items()],
+                "keys": self._keys(),
                 "voice": voice.installed(cfg.home, cfg.language), "ready": self._ready(), "busy": self._busy, "version": __version__}
 
     def do_set(self, name: str, value: Any) -> dict:
@@ -367,6 +379,43 @@ def _permissions(ask: str = "") -> tuple[bool, bool]:
     from prontus.backends import mac
 
     return mac.trusted(prompt=ask == "access"), mac.can_see_screen(prompt=ask == "screen")
+
+
+def _mic_allowed() -> bool:
+    if sys.platform != "darwin":
+        return False
+    import AVFoundation
+
+    return AVFoundation.AVCaptureDevice.authorizationStatusForMediaType_(AVFoundation.AVMediaTypeAudio) == 3  # authorised
+
+
+def _ask_mic() -> None:
+    if sys.platform == "darwin":
+        import AVFoundation
+
+        AVFoundation.AVCaptureDevice.requestAccessForMediaType_completionHandler_(AVFoundation.AVMediaTypeAudio, lambda ok: None)
+
+
+def _this_mac(home: Path) -> dict:
+    """What this Mac is, and what that means for using us well. Nothing here leaves it."""
+    chip = version = ""
+    ram = free = 0.0
+    if sys.platform == "darwin":
+        chip = subprocess.run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True, check=False).stdout.strip()
+        version, ram = platform.mac_ver()[0], _ram()
+    try:
+        free = shutil.disk_usage(home).free / 1e9
+    except OSError:
+        pass
+    facts = [("Chip", chip), ("Memory", f"{ram:.0f} GB" if ram else ""), ("macOS", version), ("Free disk", f"{free:.0f} GB" if free else "")]
+    tips = []
+    if 0 < ram < 12:
+        tips.append("With this much memory, choose a small local model, or let an online one take the hard requests.")
+    if 0 < free < 10:
+        tips.append("The disk is nearly full. macOS and local models both slow down, so free some space.")
+    if chip and not chip.startswith("Apple"):
+        tips.append("This is an Intel Mac. Models on it are slow, so allow an online one under Models.")
+    return {"facts": [{"name": n, "value": v} for n, v in facts if v], "tips": tips}
 
 
 def _open(what: str) -> None:

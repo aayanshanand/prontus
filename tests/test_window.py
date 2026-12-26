@@ -144,3 +144,9 @@ def test_the_page_is_valid_javascript(tmp_path):
     (tmp_path / "page.js").write_text(re.sub(r"\{\{[a-z_]*\}\}", "{}", script))
     done = subprocess.run([node, "--check", str(tmp_path / "page.js")], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr[:600]
+
+
+def test_setup_and_the_guide_get_this_mac_and_the_shortcuts(window):
+    state = window.call("state", {})
+    assert {k["does"] for k in state["keys"]} >= {"show", "talk", "stop"} and isinstance(state["mac"]["facts"], list)
+    assert {"mic", "mine"} <= {r["id"] for r in state["ready"]}

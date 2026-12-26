@@ -7,6 +7,7 @@ import re
 import subprocess
 import threading
 import time
+import traceback
 from collections.abc import Callable
 
 import objc
@@ -1020,6 +1021,8 @@ class Bar:
             try:
                 result = self.engine.write(text) if isinstance(text, Dictated) else self.engine.run(text, trusted=trusted_words)
             except Exception as e:  # one bad request must not silence the bar for good
+                # Where it broke, in our own code. Not the message: it can quote what was on screen.
+                print(f"{type(e).__name__} at:\n{''.join(traceback.format_tb(e.__traceback__))}", flush=True)
                 AppHelper.callAfter(self.status.setStringValue_, f"Something went wrong: {type(e).__name__}: {e}")
                 if box:
                     box.put({"ok": False, "message": f"{type(e).__name__}: {e}"})

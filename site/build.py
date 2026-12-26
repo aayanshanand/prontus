@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "site" / "out"
 URL = "https://tanmayarya29.github.io/prontus/"
 REPO = "https://github.com/tanmayarya29/prontus"
+INDEXNOW = "2c630780b73e5773240fdbe1e17efeb5"  # not a secret: it is served at this address so Bing and others accept our page list
 
 
 def icon(path: str) -> str:
@@ -89,6 +90,8 @@ System Settings, Privacy &amp; Security, Accessibility.</p>
     body = re.sub(r"<table>.*?</table>", lambda m: f'<div class="table">{m[0]}</div>', body, flags=re.S)
     page("guide.html", "Prontus guide: install, voice commands, models and fixes",
          "How to install Prontus, what to say in English, Hindi or Hinglish, how to choose a model, and how to fix problems.", body)
+
+    (OUT / f"{INDEXNOW}.txt").write_text(INDEXNOW)
 
     urls = "".join(f"<url><loc>{URL}{p}</loc></url>" for p in ("", "download.html", "guide.html"))
     (OUT / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')

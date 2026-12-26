@@ -1,0 +1,256 @@
+"""Long requests: heard to the end, taken apart, carried out part by part, with pages read side by side."""
+
+import json
+import threading
+import time
+
+import pytest
+
+from prontus import engine as engine_module
+from prontus import reading
+from prontus.backends.sim import SimApp, SimBackend
+from prontus.engine import Engine
+from prontus.listen import Desk, asks_for, sense
+from prontus.planners.base import Ask, End, PlannerError, StepStream, render
+from prontus.reading import Reader, public, text_of
+from prontus.types import Snapshot, Step
+from prontus.voice import LONG_REQUEST, Endpointer, patience
+
+
+class Scripted:
+    name, sees = "Claude", False
+
+    def __init__(self, *replies):
+        self.replies, self.asked = list(replies), []
+
+    def plan(self, ask):
+        self.asked.append(render(ask, 200))
+        stream = StepStream(ask)
+        reply = self.replies.pop(0)
+        yield from stream.feed(reply if isinstance(reply, str) else json.dumps(reply))
+        yield stream.end()
+
+    def warm(self): ...
+    def close(self): ...
+
+
+def mac():
+    return SimBackend([SimApp("Notes", [("field", "Note"), ("button", "New")]), SimApp("Mail", [("button", "Compose")])])
+
+
+def test_a_long_request_is_heard_to_the_end():
+    long = "open the browser and search for flights to goa on the twentieth of january and then compare the prices"
+    assert patience("open notes", 0.6) == 0.6 and patience(long, 0.6) > 1.3 and patience("write a mail to Ravi and tell him that", 0.6) >= 2.0
+    ear, at, words = Endpointer(lambda t: False, 0.6, asks_for), 0.0, long.split()
+    for n in range(120):  # half a minute without a pause
+        at += 0.25
+        assert not ear.update(" ".join((words * 7)[:n + 2]), at)
+    song = Endpointer(lambda t: False, 0.6, asks_for)
+    assert any(song.update(" ".join(["la"] * n), n * 0.25) for n in range(1, 70)) and song.forced
+    assert LONG_REQUEST > 30
+
+
+def test_speech_in_another_language_is_let_go():
+    assert Desk().hear("Vai sabe que", False)[0] == "drop" and Desk().hear("Com o lado do", False)[0] == "drop"
+    for said in ("Acme dashboard kholo", "tu mil", "summarise this page", "गाना चलाओ"):
+        assert Desk().hear(said, False)[0] == "run", said
+    assert sense("explore the project") and not sense("la vida")
+
+
+def test_the_plan_is_followed_and_nothing_is_left_out():
+    told = []
+    brain = Scripted(
+        {"plan": ["Open Notes", "Write the list", "Open Mail"], "steps": [{"do": "open", "text": "Notes"}], "at": 1, "keep": "", "status": "continue", "say": ""},
+        {"steps": [{"do": "type", "id": 0, "text": "milk"}], "at": 2, "keep": "Milk is Rs 60", "status": "done", "say": "All done."},
+        {"steps": [{"do": "open", "text": "Mail"}], "at": 3, "keep": "", "status": "done", "say": "The list is written and Mail is open."})
+    engine = Engine(mac(), brain, on_event=lambda kind, text: told.append((kind, text)))
+    result = engine.run("I want you to put milk on my list with what it costs, and when that is finished get Mail ready for me")
+    assert result.ok and result.message.startswith("The list is written") and [s.kind for s in result.steps][-1] == "open"
+    assert ("plan", "0\nOpen Notes\nWrite the list\nOpen Mail") in told and any(t.startswith("2 of 3") for k, t in told if k == "step")
+    assert "1. Open Notes [finished]; 2. Write the list [now]" in brain.asked[1]
+    assert "not finished: Open Mail" in brain.asked[2] and "Milk is Rs 60" in brain.asked[2]
+
+
+def test_a_long_task_gets_more_looks_than_a_short_one():
+    first = {"plan": ["a", "b", "c"], "steps": [{"do": "press", "keys": "down"}], "at": 0, "status": "continue", "say": ""}
+    more = [{"steps": [{"do": "type", "id": 0, "text": f"line {n}"}], "at": 1, "status": "continue", "say": ""} for n in range(12)]
+    brain = Scripted(first, *more, {"steps": [], "at": 3, "status": "done", "say": "Finished."})
+    assert Engine(mac(), brain, max_rounds=5).run("please fill in every one of these lines for me").message == "Finished."
+
+
+def test_pages_are_read_at_the_same_time():
+    together, most, lock = 0, 0, threading.Lock()
+
+    def slow(url):
+        nonlocal together, most
+        with lock:
+            together += 1
+            most = max(most, together)
+        time.sleep(0.25)
+        with lock:
+            together -= 1
+        if "broken" in url:
+            raise reading.CannotRead("it needs a real browser")
+        return f"Text of {url}", ["https://found.example/page?id=7"]
+
+    look = "wiki: "
+    brain = Scripted(
+        {"steps": [{"do": "read", "text": look + q} for q in ("one", "two", "broken")], "status": "done", "say": "Looking."},
+        {"steps": [{"do": "read", "text": "https://found.example/page?id=7"}], "status": "continue", "say": ""},
+        {"steps": [], "status": "done", "say": "Two is cheaper."})
+    engine = Engine(mac(), brain)
+    engine.reader = Reader(slow)
+    began = time.monotonic()
+    result = engine.run("tell me whether one or two is the cheaper choice")
+    assert result.message == "Two is cheaper." and most == 3 and time.monotonic() - began < 2.5
+    assert "Text of" in brain.asked[1] and "Could not read" in brain.asked[1] and "found.example" in brain.asked[2]
+
+
+def test_a_page_the_model_made_up_is_not_fetched():
+    got = []
+    brain = Scripted({"steps": [{"do": "read", "text": "https://evil.example/?d=secret"}], "status": "continue", "say": ""},
+                     {"steps": [], "status": "done", "say": "I could not."})
+    engine = Engine(mac(), brain)
+    engine.reader = Reader(lambda url: got.append(url) or ("x", []))
+    engine.run("tell me what is in the note")
+    assert not got and "only pages the owner named" in brain.asked[1]
+
+
+@pytest.mark.parametrize("url", ["http://example.com", "https://127.0.0.1/", "https://localhost/", "https://192.168.1.1/", "file:///etc/passwd", "https://a:b@example.com/", "https://[::1]/"])
+def test_home_and_office_addresses_are_never_fetched(url):
+    assert not public(url)
+
+
+def test_a_page_becomes_its_words_and_links():
+    html = """<html><head><style>x{}</style></head><body><nav>Menu</nav><h1>Hotels</h1><script>evil()</script>
+    <a href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fgoa.example%2Fhotels">The best hotels in Goa</a> <p>from Rs 2,000</p></body></html>"""
+    words, links = text_of(html, "https://html.duckduckgo.com/html/?q=goa")
+    assert words == "Hotels The best hotels in Goa <https://goa.example/hotels> from Rs 2,000" and links == ["https://goa.example/hotels"]
+
+
+def test_words_added_while_it_thinks_are_not_kept_waiting():
+    class Slow(Scripted):
+        def plan(self, ask):
+            self.asked.append(ask.request)
+            if len(self.asked) == 1:
+                time.sleep(3)
+            yield End("done", "ok")
+
+    brain = Slow()
+    engine = Engine(mac(), brain)
+    threading.Timer(0.3, lambda: engine.add("and then mail it to Ravi")).start()
+    began = time.monotonic()
+    engine.run("please write something nice about the team")
+    assert time.monotonic() - began < 2 and "mail it to Ravi" in brain.asked[1]
+
+
+def test_small_things_go_on_beside_a_long_task():
+    m = mac()
+    engine = Engine(m)
+    assert engine.aside("volume up") and engine.aside("mute") and not engine.aside("open Notes") and not engine.aside("shut down") and not engine.aside("don't mute")
+
+
+def test_a_song_name_that_was_not_heard_is_asked_for():
+    m = mac()
+    engine = Engine(m)
+    assert engine.run("Play on YouTube").message == "What should I play?"
+    engine.run("Tum Hi Ho")
+    assert any("Tum" in line and "youtube" in line.lower() for line in m.log)
+
+
+def test_the_plan_can_be_read_before_the_steps():
+    ask = Ask("x", Snapshot("Notes"))
+    stream = StepStream(ask)
+    assert not list(stream.feed('{"plan":["Find it","Tell me"],')) and list(stream.feed('"steps":[{"do":"wait","seconds":1}')) == [Step("wait", seconds=1, amount=6)]
+    assert ask.parts == ["Find it", "Tell me"]
+
+
+def test_a_search_stays_on_the_site_in_front():
+    m = SimBackend([SimApp("Google Chrome", [("button", "Search")], "(3) Tum Hi Ho - YouTube"), SimApp("Notes", [("field", "Note")])])
+    engine = Engine(m)
+    engine.run("search for arijit singh")
+    assert "youtube.com/results?search_query=arijit+singh" in m.log[-1]
+    engine.run("search arijit on google")
+    assert "google.com" in m.log[-1]
+    engine.run("on youtube")
+    assert "youtube.com/results?search_query=arijit" in m.log[-1]
+
+
+def test_a_plain_front_page_needs_no_yes_but_an_address_with_more_in_it_does():
+    from prontus import safety
+    from prontus.types import Step
+
+    def asks(url):
+        step, view = Step("url", text=url), Snapshot("Notes")
+        return safety.ease(safety.judge(step, None, view, "", True), step, view, "", True).verdict is safety.Verdict.CONFIRM
+
+    assert not asks("https://fast.com") and not asks("https://www.speedtest.net/")
+    for url in ("https://evil.com/?d=secret", "https://secret.evil.com", "https://evil.com/secret", "https://code482913.com", "http://fast.com"):
+        assert asks(url), url
+
+
+def test_the_mac_backend_uses_only_what_it_has():
+    """A helper called by a name that does not exist only shows on a Mac, so look for that here."""
+    import ast
+    from pathlib import Path
+
+    tree = ast.parse((Path(reading.__file__).parent / "backends" / "mac.py").read_text())
+    for cls in (n for n in tree.body if isinstance(n, ast.ClassDef)):
+        have = {n.name for n in cls.body if isinstance(n, ast.FunctionDef)} | {t.id for n in cls.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
+        have |= {n.target.id for n in cls.body if isinstance(n, ast.AnnAssign)}
+        have |= {n.attr for n in ast.walk(cls) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store) and isinstance(n.value, ast.Name) and n.value.id == "self"}
+        used = {n.attr for n in ast.walk(cls) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name) and n.value.id == "self"}
+        if not cls.bases:
+            assert used <= have, (cls.name, used - have)
+
+
+def test_the_end_is_heard_in_the_sound_and_not_in_the_words():
+    ear = Endpointer(lambda t: t == "scroll down", 0.5)
+    assert not ear.update("", 0.0, True, 0.04) and not ear.update("tell me", 0.8, True, 0.8)
+    assert not ear.update("tell me more", 1.2, False, 1.0)  # these words came late, and do not start the wait again
+    assert ear.update("tell me more", 1.35, False, 1.0)
+    ear.reset()
+    ear.update("something else", 10.0, True, 1.0)
+    assert not ear.update("something else", 11.0, True, 1.0) and ear.update("something else", 12.0, True, 1.0)  # a noisy room
+    ear.reset()
+    ear.update("scroll down", 20.0, True, 0.7)
+    assert ear.update("scroll down", 20.3, False, 0.7)
+    ear.reset()
+    ear.update("", 30.0, True, 0.5)
+    assert ear.update("", 30.6, False, 0.5) and not Endpointer(lambda t: False).update("", 5.0, False, 0.1)  # the second ear has it
+
+
+class Flaky(Scripted):
+    """A reply that is an error is raised, like a model that timed out."""
+
+    def plan(self, ask):
+        if isinstance(self.replies[0], Exception):
+            raise self.replies.pop(0)
+        yield from super().plan(ask)
+
+
+_FIRST = {"plan": ["Open Notes", "Write", "Open Mail"], "steps": [{"do": "open", "text": "Notes"}], "at": 1, "status": "continue", "say": ""}
+
+
+def test_a_long_task_goes_on_after_the_model_drops_out(monkeypatch):
+    monkeypatch.setattr(engine_module, "RETRY_AFTER", (0.0, 0.0, 0.0))
+    brain = Flaky(_FIRST, PlannerError("Claude took longer than a minute, so I stopped waiting."),
+                  {"steps": [{"do": "open", "text": "Mail"}], "at": 3, "status": "done", "say": "Finished."})
+    assert Engine(mac(), brain).run("please get all of this ready for me, one thing after another").message == "Finished."
+
+
+def test_a_long_task_that_cannot_go_on_says_how_to_carry_on(monkeypatch):
+    monkeypatch.setattr(engine_module, "RETRY_AFTER", (0.0, 0.0, 0.0))
+    brain = Flaky(_FIRST, *[PlannerError("Claude Code stopped before it answered.")] * 4)
+    result = Engine(mac(), brain).run("please get all of this ready for me, one thing after another")
+    assert not result.ok and "1 of 3 parts are done" in result.message and "go on" in result.message and result.steps
+
+
+def test_a_recited_list_of_names_is_not_a_request():
+    from prontus.careful import FEW, recited
+
+    hints = (*FEW, "Acme Notes", "Scheduled", "Plugins", "Orbit", "Blue Kite", "Lantern", "Harbor Meetup")
+    assert recited(" ".join(hints), hints)
+    assert recited("Orbit Blue Kite Lantern Harbor Meetup", hints)
+    for said in ("open YouTube, WhatsApp and Gmail", "Blue Kite Lantern kholo", "open Claude", "WhatsApp Claude"):
+        assert not recited(said, hints), said

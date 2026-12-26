@@ -1,0 +1,34 @@
+name = "Web"
+about = "Google Docs, Sheets, Slides, Meet, maps, music and more, by address"
+
+[[command]]
+say = ["new google doc", "make a google doc"]
+steps = [["url", "https://docs.new"]]
+
+[[command]]
+say = ["new google sheet", "new spreadsheet"]
+steps = [["url", "https://sheets.new"]]
+
+[[command]]
+say = ["new google slides", "new presentation"]
+steps = [["url", "https://slides.new"]]
+
+[[command]]
+say = ["start a google meet", "new google meet"]
+steps = [["url", "https://meet.new"]]
+
+[[command]]
+say = ["directions to {place}", "show me directions to {place}", "get directions to {place}", "how do i get to {place}", "navigate to {place}"]
+steps = [["url", "https://www.google.com/maps/dir/?api=1&destination={place}"]]
+
+[[command]]
+say = ["play {music} on spotify", "find {music} on spotify"]
+steps = [["url", "https://open.spotify.com/search/{music}"]]
+
+[[command]]
+say = ["translate {text} to hindi"]
+steps = [["url", "https://translate.google.com/?sl=auto&tl=hi&text={text}"]]
+
+[[command]]
+say = ["translate {text} to english"]
+steps = [["url", "https://translate.google.com/?sl=auto&tl=en&text={text}"]]

@@ -1,0 +1,12 @@
+name = "VS Code"
+about = "Open files and run editor commands"
+app = "Visual Studio Code"
+tips = "cmd+p opens a file by name. cmd+shift+p runs any command by name. cmd+shift+f searches the project. ctrl+` shows the terminal."
+
+[[command]]
+say = ["open file {name} in code", "open {name} in vs code"]
+steps = [["open", "Visual Studio Code"], ["press", "cmd+p"], ["type", "{name}"], ["wait", "0.6"], ["press", "return"]]
+
+[[command]]
+say = ["search the project for {text}", "search my code for {text}"]
+steps = [["open", "Visual Studio Code"], ["press", "cmd+shift+f"], ["wait", "0.3"], ["type", "{text}"], ["press", "return"]]

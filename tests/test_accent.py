@@ -1,0 +1,123 @@
+# ruff: noqa: E501
+"""Learning how the owner is misheard, and the ear online for what stays unclear."""
+
+import base64
+import http.server
+import io
+import json
+import threading
+import wave
+
+import numpy as np
+import pytest
+
+from prontus.accent import Accent
+from prontus.online import Online, doubtful
+from prontus.planners.base import Ask, render
+from prontus.types import Snapshot
+
+
+def test_it_learns_a_slip_after_the_second_time(tmp_path, monkeypatch):
+    monkeypatch.setattr("prontus.careful._everyday", frozenset)  # macOS lists "van" as a word, and other systems have no list
+    a = Accent(tmp_path / "accent.json")
+    assert a.learn("Open van note", "Open OneNote") and a.fix("open van note now") == "open van note now"
+    a.learn("open van note and draw", "open OneNote and draw")
+    assert a.fix("open van note now") == "open OneNote now"
+    assert Accent(tmp_path / "accent.json").fix("Van note kholo") == "OneNote kholo"
+    a.forget()
+    assert a.fix("open van note") == "open van note" and not (tmp_path / "accent.json").exists()
+
+
+def test_reading_aloud_counts_at_once():
+    a = Accent()
+    a.learn("youtube pe arijeet ka gana chalao aur volium thora kham karo", "YouTube pe Arijit ka gaana chalao aur volume thoda kam karo", sure=True)
+    assert a.fix("volium kam karo") == "volume kam karo" and a.fix("arijeet ke gaane") == "Arijit ke gaane"
+
+
+@pytest.mark.parametrize(("heard", "meant"), [("open the door", "close all windows"), ("play it", "pay it"), ("go do it", "go to it"), ("open notes", "Open Notes")])
+def test_everyday_words_and_other_sentences_are_left_alone(heard, meant):
+    a = Accent()
+    a.learn(heard, meant, sure=True)
+    assert a.fix(heard) == heard
+
+
+def test_when_another_ear_is_worth_it():
+    def no(text):
+        return False
+
+    assert doubtful("Draw me do the", "Draw me, do the moon", "Draw me, do the moon", no) or doubtful("dro doremon", "Draw me, do the moon", "Draw me, do the moon", no)
+    assert doubtful("", "Open notes", "Open notes", no) and doubtful("rahul ko", "Rahul, 죽 메시지", "rahul ko", no)
+    assert not doubtful("open notes", "Open Notes.", "Open Notes", no) and not doubtful("opn nots", "Open notes", "open notes", lambda t: True)
+
+
+class Google(http.server.BaseHTTPRequestHandler):
+    got, answer, code = [], "Draw me Doraemon.", 200
+
+    def do_POST(self):  # noqa: N802
+        type(self).got.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        self.send_response(self.code)
+        self.end_headers()
+        self.wfile.write(json.dumps({"candidates": [{"content": {"parts": [{"text": self.answer}]}}]}).encode())
+
+    def log_message(self, *a): ...
+
+
+@pytest.fixture
+def google():
+    Google.got, Google.code, Google.answer = [], 200, "Draw me Doraemon."
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Google)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{s.server_address[1]}/{{}}:generateContent"
+    s.shutdown()
+
+
+def test_it_gets_the_phrase_and_what_is_around_it(google):
+    one = Online(lambda: "k", "m", around=lambda: {"front": "Notes: Sketch", "names": ["Doraemon"], "before": "open notes"}, url=google)
+    assert one.start(np.ones(1600, np.float32) * 0.1, "dro me do the", "Draw me, do the moon").result(5) == "Draw me Doraemon"
+    sound, words = Google.got[0]["contents"][0]["parts"]
+    with wave.open(io.BytesIO(base64.b64decode(sound["inlineData"]["data"]))) as w:
+        assert (w.getframerate(), w.getnframes()) == (16000, 1600)
+    assert "Doraemon" in words["text"] and "open notes" in words["text"] and "do the moon" in words["text"]
+    Google.answer = "-"
+    assert one.read(np.zeros(1600, np.float32), "a", "b") == ""
+
+
+def test_it_rests_when_the_limit_is_used_up(google):
+    Google.code = 429
+    one = Online(lambda: "k", "m", url=google)
+    assert one.read(np.zeros(1600, np.float32), "a", "b") == "" and not one.awake
+    one.read(np.zeros(1600, np.float32), "a", "b")
+    assert len(Google.got) == 1
+
+
+def test_the_model_hears_the_other_reading_too():
+    text = render(Ask("Draw me, do the moon", Snapshot("Notes"), also=["draw me doremon"]))
+    assert "may be misheard" in text and "draw me doremon" in text
+
+
+def test_a_note_for_one_app_stays_in_that_app():
+    from prontus.memory import Memory
+
+    m = Memory()
+    assert m.command("In Mail, always sign with Best, Asha").startswith("In Mail I will")
+    assert m.command("remember in Google Chrome open links in a new tab") and m.command("remember that my manager is Priya")
+    assert m.about("reply to this", app="Mail Inbox") == ["In Mail: always sign with Best, Asha", "my manager is Priya"]
+    assert m.about("open the page", app="Notes") == ["my manager is Priya"]
+    assert m.command("In Mail, reply to Rahul") is None
+
+
+def test_a_dry_run_touches_nothing(mac, script):
+    from prontus.engine import Engine
+    from prontus.planners.base import End
+    from prontus.types import Step
+
+    shown = []
+    planner = script([Step("click", label="Export", role="button"), Step("press", keys="return"), End("done")])
+    result = Engine(mac, planner, on_target=lambda step, rect: shown.append(step.text)).run("dry run: export this for the printer")
+    assert result.ok and mac.log == [] and "1. Click" in result.message and shown == ["Click “Export”"]
+
+
+def test_play_is_play_when_youtube_follows():
+    from prontus.careful import mended
+
+    assert mended("haille tum mile on youtube") == "Play tum mile on youtube" and mended("Lay the table") == "Lay the table"

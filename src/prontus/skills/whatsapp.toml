@@ -1,0 +1,7 @@
+name = "WhatsApp"
+about = "Write to someone. It types the message and leaves sending to you"
+app = "WhatsApp"
+
+[[command]]
+say = ["message {person} on whatsapp saying {text}", "whatsapp {person} saying {text}", "tell {person} on whatsapp that {text}"]
+steps = [["open", "WhatsApp"], ["press", "cmd+f"], ["wait", "0.4"], ["type", "{person}"], ["wait", "1"], ["press", "down"], ["pick", "return"], ["wait", "0.8"], ["type", "{text}"]]

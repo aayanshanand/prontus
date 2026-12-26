@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{policy}}">
+<title>{{name}}</title>
+<style nonce="{{nonce}}">
+/* The window itself is macOS glass (see window.py). The page only lays thin tints over it, so the blur shows through. */
+:root{--ink:#15201f;--soft:#50605f;--faint:#5f6f6e;--line:#15201f1a;--card:#ffffffa6;--field:#ffffffd0;--hover:#15201f0d;--page:#fafcfbcc;--go:#0b7a77;--on-go:#fff;--tint:#0b7a771a;--ok:#16794f;--warn:#8f5600;--bad:#b0264a;--shade:0 1px 2px #0000000f;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--ink:#eef3f2;--soft:#a3b1af;--faint:#8b9a98;--line:#ffffff17;--card:#ffffff0d;--field:#ffffff12;--hover:#ffffff12;--page:#121716cc;--go:#3fd9bf;--on-go:#03231f;--tint:#3fd9bf26;--ok:#63cf9f;--warn:#f0b860;--bad:#ff8ba4;--shade:none}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:grid;grid-template-columns:200px 1fr;background:transparent;color:var(--ink);font:13px/1.5 -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
+body.plain{background:#e4ebea}
+@media (prefers-color-scheme:dark){body.plain{background:#1c2322}}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+nav{padding:46px 10px 12px;display:flex;flex-direction:column;overflow:auto}
+.brand{display:flex;align-items:center;gap:8px;padding:0 8px 14px;font-size:14px;font-weight:600}
+#ns{display:none}
+.logo{display:inline-block;flex:none;line-height:0;filter:drop-shadow(0 2px 3px #0003)}
+.logo svg{width:100%;height:100%;overflow:visible}
+#tabs{display:grid;gap:1px}
+nav button{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;color:var(--soft)}
+nav button:hover{background:var(--hover)}
+nav button[aria-current=page]{background:var(--tint);color:var(--ink);font-weight:550}
+nav button[aria-current=page] svg{color:var(--go)}
+nav .foot{margin-top:auto;padding:10px 8px 0;color:var(--faint);font-size:11px;overflow-wrap:anywhere}
+main{overflow:auto;padding:46px 36px 40px;background:var(--page);border-left:1px solid var(--line);outline:none}
+main>div{max-width:640px;margin:0 auto}
+h1{font-size:20px;font-weight:600;line-height:1.3;margin:0 0 2px;letter-spacing:-.012em;text-wrap:balance}
+h2{font-size:13px;font-weight:600;margin:26px 0 8px}
+p{margin:0 0 10px}
+.soft{color:var(--soft)}
+.small{font-size:12px}
+.lead{max-width:56ch;margin-bottom:18px}
+.hero{display:flex;gap:14px;align-items:center;margin-bottom:16px}
+.ask{display:flex;align-items:center;gap:10px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:5px 5px 5px 14px;box-shadow:var(--shade);transition:border-color .15s,box-shadow .15s}
+.ask svg{color:var(--faint)}
+.ask:focus-within{border-color:var(--go);box-shadow:0 0 0 3px var(--tint)}
+.ask input{flex:1;min-width:0;border:0;background:none;font-size:15px;padding:7px 0;outline:none}
+input,textarea,select{font:inherit;color:inherit;-webkit-user-select:text;user-select:text}
+::placeholder{color:var(--faint)}
+.box{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.box:focus{outline:none;border-color:var(--go);box-shadow:0 0 0 3px var(--tint)}
+select.box{width:auto;max-width:240px;flex:none}
+textarea.box{resize:vertical;min-height:66px;display:block}
+button.b{font:inherit;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 12px;min-height:28px;white-space:nowrap}
+button.b:hover{background:var(--hover)}
+button.b:active{opacity:.75}
+button.b.go{background:var(--go);border-color:transparent;color:var(--on-go)}
+button.b.go:hover{filter:brightness(1.07)}
+button.b.quiet{background:none;border-color:transparent;color:var(--soft)}
+button.b.quiet:hover{color:var(--ink);background:var(--hover)}
+button.b.only{width:28px;padding:0}
+button.b[disabled]{opacity:.45}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.chips button{font:inherit;font-size:12px;color:var(--soft);background:none;border:1px solid var(--line);border-radius:99px;padding:3px 11px}
+.chips button:hover{color:var(--ink);background:var(--hover)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:var(--shade)}
+.row{display:flex;gap:11px;align-items:center;padding:9px 12px;min-height:44px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row>.t{flex:1;min-width:0;overflow-wrap:anywhere}
+.row b{font-weight:500}
+.row .when{color:var(--faint);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row .acts{display:flex;gap:1px;opacity:0;transition:opacity .12s}
+.row:hover .acts,.row:focus-within .acts,.row .acts.keep{opacity:1}
+.clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sel{-webkit-user-select:text;user-select:text}
+.mark{flex:none;width:16px;height:16px;display:grid;place-items:center;color:var(--faint)}
+.mark.ok{color:var(--ok)}.mark.need{color:var(--warn)}
+.mark i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.55}
+.now{display:flex;gap:10px;align-items:center;background:var(--tint);border-radius:10px;padding:8px 8px 8px 12px;margin:14px 0}
+.now span{flex:1;overflow-wrap:anywhere}
+.tag{font-size:12px;color:var(--faint);white-space:nowrap}
+.tag.bad{color:var(--bad);white-space:normal}
+details summary{color:var(--faint);font-size:12px;padding-top:2px;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"";display:inline-block;width:5px;height:5px;margin:0 7px 2px 1px;border:solid currentColor;border-width:0 1.3px 1.3px 0;transform:rotate(-45deg);transition:transform .12s}
+details[open] summary::before{transform:rotate(45deg)}
+details ol{margin:4px 0 2px;padding-left:20px;color:var(--soft);font-size:12px}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden;min-width:110px}
+.bar i{display:block;height:100%;border-radius:2px;background:var(--go);transform-origin:left;transition:transform .2s}
+.form{display:grid;gap:10px}
+.form label>div{margin-bottom:3px}
+.pair{display:flex;gap:8px;align-items:center}
+.pair .box{flex:1;min-width:0}
+.gap{margin-top:10px}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:32px;height:19px;border-radius:10px;background:color-mix(in srgb,var(--ink) 20%,transparent);position:relative;transition:background .15s;margin:0}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0005;transition:transform .15s}
+.sw:checked{background:var(--go)}.sw:checked::after{transform:translateX(13px)}
+.toast{position:fixed;right:20px;bottom:18px;max-width:360px;background:var(--ink);color:light-dark(#fff,#17151c);padding:8px 13px;border-radius:9px;opacity:0;transform:translateY(6px);transition:.16s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.score{display:grid;grid-template-columns:140px 1fr 44px;gap:5px 12px;align-items:center;font-variant-numeric:tabular-nums;font-size:12px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-transparency:reduce){:root{--page:light-dark(#fbfafd,#17151c)}}
+</style>
+</head>
+<body data-mood="idle">
+<nav aria-label="Pages">
+  <div class="brand"><svg id="ns" hidden></svg><span id="mini"></span><span id="brand">{{name}}</span></div>
+  <div id="tabs"></div>
+  <div class="foot" id="foot"></div>
+</nav>
+<main id="main" tabindex="-1"><div id="page"></div></main>
+<div class="toast" id="toast" role="status"></div>
+<script nonce="{{nonce}}">
+"use strict";
+const LOGO = {{logo}};
+// Our own line icons on a 16 point grid. No emoji and no icon font: these follow the text colour and stay sharp.
+const ICONS = {
+  home: "M2.5 7.2 8 2.6l5.5 4.6v5.6a.9.9 0 0 1-.9.9H9.8V9.6H6.2v4.1H3.4a.9.9 0 0 1-.9-.9z",
+  history: "M8 4.8V8l2.2 1.4M2.6 8a5.4 5.4 0 1 0 1.7-3.9L2.6 5.6M2.6 2.8v2.8h2.8",
+  teach: "M8 8.2a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4zM2.9 13.6c.5-2.3 2.5-3.5 5.1-3.5s4.6 1.2 5.1 3.5",
+  apps: "M2.8 2.8h4v4h-4zM9.2 2.8h4v4h-4zM2.8 9.2h4v4h-4zM9.2 9.2h4v4h-4z",
+  models: "M4.6 4.6h6.8v6.8H4.6zM6.4 2.4v2.2M9.6 2.4v2.2M6.4 11.4v2.2M9.6 11.4v2.2M2.4 6.4h2.2M2.4 9.6h2.2M11.4 6.4h2.2M11.4 9.6h2.2",
+  settings: "M2.6 4.8h6M11.6 4.8h1.8M2.6 11.2h1.8M7.4 11.2h6M10.1 3.3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM5.9 9.7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
+  up: "M5.2 7.2v6H3.1a.6.6 0 0 1-.6-.6V7.8a.6.6 0 0 1 .6-.6zM5.2 7.2 7.6 2.5c.9 0 1.6.7 1.6 1.6v2.2h3a1.2 1.2 0 0 1 1.2 1.4l-.7 4.5a1.2 1.2 0 0 1-1.2 1H5.2",
+  down: "M10.8 8.8v-6h2.1a.6.6 0 0 1 .6.6v4.8a.6.6 0 0 1-.6.6zM10.8 8.8 8.4 13.5c-.9 0-1.6-.7-1.6-1.6V9.7h-3a1.2 1.2 0 0 1-1.2-1.4l.7-4.5a1.2 1.2 0 0 1 1.2-1h6.3",
+  again: "M13 8a5 5 0 1 1-1.5-3.6L13 5.9M13 2.9v3h-3",
+  check: "M3.4 8.4 6.5 11.5 12.6 4.8",
+  alert: "M8 5.6v3M8 11.1v.1M7.1 2.9 1.9 12a1 1 0 0 0 .9 1.5h10.4a1 1 0 0 0 .9-1.5L8.9 2.9a1 1 0 0 0-1.8 0z",
+  search: "M7 11.4a4.4 4.4 0 1 0 0-8.8 4.4 4.4 0 0 0 0 8.8zM10.3 10.3l3.1 3.1",
+  remove: "M4.4 4.4l7.2 7.2M11.6 4.4l-7.2 7.2",
+};
+function icon(name) {
+  const svg = document.createElementNS("http:" + "//www.w3.org/2000/svg", "svg"), path = document.createElementNS(svg.namespaceURI, "path");
+  svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("class", "i"); svg.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", ICONS[name]); svg.append(path);
+  return svg;
+}
+const $ = id => document.getElementById(id);
+const waiting = new Map();
+let number = 0, here = "home", now = "", mood = "idle", turn = 0;
+
+// Everything goes in as text. Nothing that came from a screen, a model or a file is ever read as HTML.
+function el(kind, attrs = {}, ...inside) {
+  const [tag, ...classes] = kind.split("."), node = document.createElement(tag);
+  if (classes.length) node.className = classes.join(" ");
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (k in node && typeof v !== "string") node[k] = v;
+    else node.setAttribute(k, v);
+  }
+  node.append(...inside.flat().filter(x => x !== null && x !== undefined && x !== false));
+  return node;
+}
+function send(message) {
+  const text = JSON.stringify(message);
+  window.webkit?.messageHandlers?.desk?.postMessage(text);
+}
+const call = (what, args = {}) => new Promise(done => { waiting.set(++number, done); send({id: number, do: what, args}); });
+window.fromApp = text => {
+  const m = JSON.parse(text);
+  if (m.reply) { waiting.get(m.reply)?.(m.data); waiting.delete(m.reply); return; }
+  if (m.mood) setMood(m.mood);
+  if (m.open) go(m.open);
+  if ("now" in m) { now = m.now; const n = $("now"); if (n) n.querySelector("span").textContent = now; else if (here === "home") go("home"); }
+  if (m.finished) { now = ""; if (here === "home" || here === "history") go(here); }
+  if (m.busy) progress(m);
+};
+async function run(what, args, then) {
+  const r = await call(what, args);
+  if (r.error) toast(r.error); else { if (r.message) toast(r.message); then?.(r); }
+  return r;
+}
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.classList.add("on");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("on"), 2600 + text.length * 45);
+}
+// The logo, alive: the same shapes and the same moves as on the screen (see look.py).
+class Logo {
+  constructor(size) {
+    this.id = "g" + Math.random().toString(36).slice(2); this.t0 = 0; this.pts = LOGO.shapes.arrow.map(p => [...p]); this.dot = [...LOGO.dots.arrow]; this.flat = 0; this.pose = {a: 0, x: 0, y: 0, s: 1, o: 1};
+    const box = document.createElement("span"); box.className = "logo"; box.style.width = box.style.height = size + "px";
+    const svg = (tag, attrs, ...inside) => { const n = document.createElementNS($("ns").namespaceURI, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...inside); return n; };
+    const paint = `url(#${this.id})`; this.stops = [0, .5, .5, 1].map(offset => svg("stop", {offset}));
+    this.poly = svg("polygon", {fill: paint, stroke: paint, "stroke-width": LOGO.round, "stroke-linejoin": "round"}); this.circle = svg("circle", {fill: LOGO.warm}); this.node = box;
+    box.append(svg("svg", {viewBox: "0 0 48 48", "aria-hidden": "true"}, svg("defs", {}, svg("linearGradient", {id: this.id, gradientUnits: "userSpaceOnUse", x1: 10, y1: 38, x2: 38, y2: 10}, ...this.stops)), this.poly, this.circle)); this.set("idle");
+  }
+  set(mood) {
+    this.mood = mood; this.t0 = performance.now(); this.from = {pts: this.pts.map(p => [...p]), dot: [...this.dot], flat: this.flat};
+    this.shape = {thinking: "needle", asking: "stem", done: "tick", stopped: "square"}[mood] || "arrow";
+    if (!this.running) { this.running = true; this.frame(this.t0); }
+  }
+  frame(now) {
+    const quiet = matchMedia("(prefers-reduced-motion:reduce)").matches, t = (now - this.t0) / 1000, k = quiet ? 1 : Math.min(1, t / .3), e = 1 - (1 - k) ** 3, mix = (a, b) => a + (b - a) * e;
+    const to = LOGO.shapes[this.shape], d = [...LOGO.dots[this.shape]];
+    if (this.mood === "idle") d[2] = 3.9; if (this.mood === "working") d[2] = 6.4;
+    this.pts = this.from.pts.map((p, n) => [mix(p[0], to[n][0]), mix(p[1], to[n][1])]); this.dot = this.from.dot.map((v, n) => mix(v, d[n])); this.flat = mix(this.from.flat, this.shape === "arrow" || this.shape === "needle" ? 0 : 1);
+    const p = {a: 0, x: 0, y: 0, s: 1, o: 1}, b = {y: 0, s: 1}, along = (list, u) => { const f = Math.min(.9999, u) * (list.length - 1), i = Math.floor(f), w = f - i, c = w * w * (3 - 2 * w); return list[i] + (list[i + 1] - list[i]) * c; };
+    if (!quiet) {
+      if (this.mood === "thinking") p.a = along([0, 143, 120, 126, 40, 63, 57, 252, 223, 232, 372, 355, 360], (t / 3.2) % 1);
+      if (this.mood === "working") { const u = (t / 1.5) % 1, out = u < .45 ? (u / .45) ** 3 : 0, back = u > .6 ? (1 - Math.min(1, (u - .6) / .3)) ** 3 : 0; p.x = -26 * out + 10 * back; p.y = -p.x; p.o = u < .45 ? 1 - out : u < .6 ? 0 : 1 - back; b.s = u < .12 ? .75 : 1; }
+      if (this.mood === "asking") { const u = (t / .9) % 1; b.y = 4.5 * Math.max(0, Math.sin(u * Math.PI * 1.6)); p.y = 2 * Math.max(0, Math.sin(u * Math.PI * 1.6 - .9)); }
+      if (this.mood === "listening") b.s = 1 + .18 * Math.max(0, Math.sin(((t % 2.6) / .8) * Math.PI)) * (t % 2.6 < .8);
+      if (this.mood === "done") p.s = along([.7, 1.14, .96, 1, 1], t / .5);
+      if (this.mood === "stopped") p.x = along([0, -4, 4, -2.5, 1.5, 0, 0], t / .45);
+    }
+    const pin = this.shape === "arrow" ? LOGO.shapes.arrow[0] : [24, 24];
+    this.poly.setAttribute("points", this.pts.map(q => `${q[0].toFixed(2)},${(48 - q[1]).toFixed(2)}`).join(" "));
+    this.poly.setAttribute("transform", `translate(${p.x} ${-p.y}) rotate(${-p.a} ${pin[0]} ${48 - pin[1]}) translate(${pin[0]} ${48 - pin[1]}) scale(${p.s}) translate(${-pin[0]} ${pin[1] - 48})`); this.poly.style.opacity = p.o;
+    this.circle.setAttribute("cx", this.dot[0]); this.circle.setAttribute("cy", 48 - this.dot[1] - b.y); this.circle.setAttribute("r", Math.max(0, this.dot[2] * b.s));
+    const blend = (x, y, w) => `color-mix(in srgb, ${y} ${Math.round(w * 100)}%, ${x})`, {light, deep} = LOGO; [deep, blend(deep, light, .5 * this.flat), blend(light, deep, .5 * this.flat), light].forEach((c, n) => this.stops[n].style.stopColor = c);
+    const still = quiet || (this.mood === "idle" && k === 1) || ((this.mood === "done" || this.mood === "stopped") && t > .6);
+    if (still && k === 1) this.running = false; else requestAnimationFrame(n => this.frame(n));
+  }
+}
+const logos = [];
+const logo = size => { const l = new Logo(size); l.set(mood); logos.push(l); return l.node; };
+function setMood(m) {
+  mood = ["idle", "listening", "thinking", "working", "asking", "done", "stopped"].includes(m) ? m : "idle"; document.body.dataset.mood = mood;
+  for (let n = logos.length; n--;) logos[n].node.isConnected ? logos[n].set(mood) : logos.splice(n, 1);
+}
+const btn = (text, does, kind = "") => el("button.b" + kind, {type: "button", onclick: does}, text);
+const row = (...x) => el("div.row", {}, ...x);
+const text = (title, more, extra) => el("div.t", {}, el("b", {}, title), more ? el("div.soft.small", {}, more) : null, extra);
+const mark = (ok, must) => el("span.mark" + (ok ? ".ok" : must ? ".need" : ""), {}, ok ? icon("check") : must ? icon("alert") : el("i"));
+const sign = (name, words, does) => el("button.b.quiet.only", {type: "button", title: words, "aria-label": words, onclick: does}, icon(name));
+const empty = words => el("p.soft", {}, words);
+const swap = (r, name) => r && !r.error && draw(name, r);
+
+// ---- downloads and tests
+function meter(name, busy) {
+  const b = busy?.[name];
+  if (!b) return null;
+  if (b.error) return el("span.tag.bad", {}, b.error);
+  return el("div.bar", {"data-busy": name, role: "progressbar", "aria-label": "Progress"}, el("i"));
+}
+function progress(m) {
+  if (m.done || m.error) { if (m.error) toast(m.error); if (m.busy !== "warm") go(here); return; }
+  document.querySelectorAll("[data-busy]").forEach(x => { if (x.dataset.busy === m.busy) x.firstChild.style.transform = `scaleX(${m.part})`; });
+}
+
+// ---- pages
+const PAGES = {
+  home: ["Home", "state", s => {
+    const input = el("input", {placeholder: "Tell your Mac what to do", "aria-label": "Request", autocomplete: "off", spellcheck: "false"});
+    const go1 = t => { if (t.trim()) call("ask", {text: t}); };
+    const form = el("form.ask", {onsubmit: e => { e.preventDefault(); go1(input.value); input.value = ""; }}, icon("search"), input, el("button.b.go", {type: "submit"}, "Do it"));
+    setTimeout(() => input.focus(), 30);
+    const missing = s.ready.filter(r => r.must && !r.ok);
+    return [
+      el("div.hero", {}, logo(60), el("div", {}, el("h1", {}, s.owner ? `What should I do, ${s.owner.split(" ")[0]}?` : "What should I do?"),
+        el("div.soft", {}, "English, Hindi or Hinglish. Say it the way you would to a person."))),
+      form,
+      now ? el("div.now", {id: "now"}, el("span", {}, now), btn("Stop", () => call("stop"))) : null,
+      missing.length ? el("div.list.gap", {}, missing.map(need)) : null,
+      el("div.chips", {}, (s.often.length ? s.often : s.try).slice(0, 6).map(t => el("button", {type: "button", onclick: () => go1(t)}, t))),
+      s.recent.length ? [el("h2", {}, "Recent"), el("div.list", {}, s.recent.map(past))] : null,
+    ];
+  }],
+  history: ["History", "history", s => [
+    head("History", s.on ? "Kept on this Mac only. A thumbs down makes sure it is not done that way again." : "Not being kept. You can switch it on in Settings."),
+    s.rows.length ? el("div.list", {}, s.rows.map(past)) : empty("Nothing yet. What you ask will be listed here, with how long it took."),
+    s.rows.length ? el("p.gap", {}, btn("Clear history", async () => swap(await run("clear_history"), "history"))) : null]],
+  teach: ["Knows you", "teach", s => {
+    const me = {}, field = (k, label, hint, big) => el("label", {}, el("div.small.soft", {}, label),
+      me[k] = el(big ? "textarea.box" : "input.box", {placeholder: hint, value: s.me[k] || ""}));
+    const fact = el("input.box", {placeholder: "My manager is Priya", "aria-label": "Something to remember"});
+    const say = el("input.box", {placeholder: "good night", "aria-label": "When I say"}), means = el("input.box", {placeholder: "dark mode on and lock the screen", "aria-label": "Do this"});
+    const redraw = r => swap(r, "teach");
+    return [head("What it knows about you", "Only what you tell it. It writes and acts as you from this. Passwords and card numbers are refused."),
+      el("h2", {}, "You"), el("div.form", {}, field("name", "Your name", "Asha Rao"), field("about", "What you do, and anything that helps", "Designer in Pune. I mostly use Chrome, Slack and Figma.", 1),
+        field("wants", "How you like things done", "Use Apple Mail for email. Open links in Chrome. Keep answers short", 1), field("style", "How you write. Paste a message or two of yours", "Hey Rahul, looks good to me. One small thing: …", 1), field("sign", "How you end an email", "Thanks, Asha"),
+        el("div", {}, btn("Save", () => run("me", Object.fromEntries(Object.entries(me).map(([k, n]) => [k, n.value]))), ".go"))),
+      el("h2", {}, "Things to remember"),
+      el("form.pair", {onsubmit: async e => { e.preventDefault(); if (fact.value.trim()) redraw(await run("remember", {fact: fact.value})); }}, fact, el("button.b", {type: "submit"}, "Remember")),
+      s.facts.length ? [el("div.list.gap", {}, s.facts.map((f, i) => row(el("div.t.sel", {}, f), sign("remove", "Forget", async () => redraw(await run("forget_fact", {number: i}))))))] : null,
+      el("h2", {}, "Your own commands"), el("p.soft.small", {}, "Or just say: when I say good night, turn on dark mode and lock the screen."),
+      el("form.pair", {onsubmit: async e => { e.preventDefault(); redraw(await run("add_command", {say: say.value, means: means.value})); }}, say, el("span.soft", {}, "does"), means, el("button.b", {type: "submit"}, "Add")),
+      s.taught.length ? [el("div.list.gap", {}, s.taught.map(c => row(text(c.say, c.do), sign("remove", "Remove", async () => redraw(await run("forget_command", {say: c.say}))))))] : null,
+      s.fixed.length ? [el("h2", {}, "Corrections it learned from you"), el("div.list", {}, s.fixed.map(c => row(text(c.say, "means: " + c.do), sign("remove", "Remove", async () => redraw(await run("forget_command", {say: c.say}))))))] : null,
+      s.learned.length ? [el("h2", {}, "Learned by doing"), el("p.soft.small", {}, "A model worked these out once. Now they run without one."),
+        el("div.list", {}, s.learned.map(c => row(text(c.say, `${c.steps} ${c.steps === 1 ? "step" : "steps"}${c.app ? " in " + c.app : ""}, used ${c.uses} times`), sign("remove", "Forget", async () => redraw(await run("forget_learned", {say: c.say}))))))] : null];
+  }],
+  apps: ["Apps", "apps", s => [
+    head("Apps", `It found ${s.count} apps on this Mac, and learns each one's menus and shortcuts the first time you open it.`),
+    el("h2", {}, "AI tools here"), s.ai.length ? el("p", {}, s.ai.join(", ")) : empty("None found."),
+    el("h2", {}, "Let your AI apps use it"), el("p.soft.small", {}, "They can then see and control your Mac through it. Anything that sends, deletes or pays still asks you."),
+    el("div.list", {}, s.connect.map(c => row(mark(c.on), text(c.name, c.here ? "" : "Not on this Mac"), c.on ? el("span.tag", {}, "connected") : c.here ? btn("Connect", () => run("connect", {name: c.name}, () => go("apps"))) : null))),
+    el("h2", {}, "What it opens when you say…"), el("div.list", {}, s.kinds.map(k => row(el("div.t", {}, el("b", {}, k.kind[0].toUpperCase() + k.kind.slice(1))), el("span.soft", {}, k.apps.slice(0, 3).join(", "))))),
+    el("h2", {}, "Skills"), el("div.list", {}, s.skills.map(k => row(text(k.name, k.about, el("div.small.sel", {}, k.say.join("  ·  "))), k.own ? el("span.tag", {}, "yours") : null))),
+    s.problems.map(p => el("p.tag.bad", {}, p)), el("p.gap", {}, btn("Open your skills folder", () => run("skills_folder")))]],
+  models: ["Models", "models", s => {
+    const good = s.test;
+    return [head("Models", "Most requests need none. The rest go to a model on this Mac, and hard ones can go to a stronger one."),
+      s.disk < 10 ? el("div.now", {}, el("span", {}, `This Mac has only ${s.disk} GB free. macOS and local models both slow down when it is this full.`)) : null,
+      s.running ? null : el("div.now", {}, el("span", {}, "Ollama is not running, so there is no local model right now. Open the Ollama app."), btn("Get Ollama", () => run("link", {name: "ollama"}))),
+      el("h2", {}, "On this Mac: private, free, works offline"),
+      el("div.list", {}, s.local.map(m => row(mark(m.used), text(m.tag, `${m.gb ? m.gb + " GB. " : ""}${m.note[0].toUpperCase() + m.note.slice(1)}${m.fit !== "fits" && !m.here ? ". " + m.fit[0].toUpperCase() + m.fit.slice(1) : ""}`),
+        meter(m.tag, s.busy) || (m.used ? el("span.tag", {}, "in use") : m.here ? btn("Use", async () => swap(await run("use", {tag: m.tag}), "models")) : m.fit === "not enough free disk space" ? el("span.tag", {}, "no room") : btn("Download", async () => { await run("download", {tag: m.tag}); go("models"); }))))),
+      el("h2", {}, "Help with hard requests"), el("p.soft.small", {}, "It switches by itself: when a request is long, needs writing, went wrong before, or the local model gets stuck."),
+      el("div.list", {}, [row(mark(!s.helper), text("Nobody", "Everything stays on this Mac"), s.helper ? btn("Choose", async () => swap(await run("helper", {name: ""}), "models")) : null),
+        ...s.helpers.map(h => {
+          const key = el("input.box", {type: "password", placeholder: "Paste your free key", "aria-label": `${h.name} key`, autocomplete: "off"});
+          const choose = async () => swap(await run("helper", {name: h.id, allow: true, key: key.value}), "models");
+          return row(mark(s.helper === h.id), text(h.name, `${h.limits[0].toUpperCase() + h.limits.slice(1)}. ${h.privacy[0].toUpperCase() + h.privacy.slice(1)}${h.privacy.endsWith(".") ? "" : "."}`,
+            h.key && !h.saved ? el("div.pair", {}, key, btn("Get a key", () => run("link", {name: h.id}), ".quiet")) : null),
+            s.helper === h.id ? el("span.tag", {}, "in use") : h.here ? btn("Allow", choose) : el("span.tag", {}, "not here"));
+        })]),
+      el("h2", {}, "Free and fast, for everything else"), el("p.soft.small", {}, "These answer in about a second and go first until their free limit is used up. Then it goes on with the next. The text of the front window is sent to them."),
+      el("div.list", {}, s.helpers.filter(h => h.key).map(h => {
+        const key = el("input.box", {type: "password", placeholder: "Paste your free key", "aria-label": `${h.name} key`, autocomplete: "off"});
+        const turn = (on, found) => async () => swap(await run("fast", {name: h.id, on, found: !!found, key: key.value}), "models");
+        return row(mark(h.fast), text(h.name, `${h.limits[0].toUpperCase() + h.limits.slice(1)}.${h.trains ? " Google may use what is sent to improve its products." : ""}`,
+          h.saved || h.found ? null : el("div.pair", {}, key, btn("Get a key", () => run("link", {name: h.id}), ".quiet"))),
+          h.fast ? btn("Turn off", turn(false)) : btn(h.saved ? "Turn on" : h.found ? "Use the key on this Mac" : "Turn on", turn(true, !h.saved && h.found)));
+      })),
+      el("h2", {}, "How much does it understand?"), el("p.soft.small", {}, "Tries everyday requests in English, Hinglish and Hindi on made-up screens. Nothing real is opened or sent."),
+      el("div.pair", {}, meter("test", s.busy) || [btn("Quick test, no model", async () => { await run("test"); go("models"); }), btn("Full test, a few minutes", async () => { await run("test", {full: true}); go("models"); })]),
+      good ? [el("p.gap", {}, el("b", {}, `${good.right} of ${good.total} right`), el("span.soft", {}, `  ${good.model}, ${good.at}`)),
+        el("div.score", {}, good.groups.flatMap(g => { const i = el("i"); i.style.transform = `scaleX(${g.right / g.total})`; return [el("span", {}, g.name), el("div.bar", {}, i), el("span.soft", {}, `${g.right}/${g.total}`)]; })),
+        good.missed.length ? el("details", {}, el("summary", {}, `${good.missed.length} it got wrong`), el("ol.sel", {}, good.missed.map(m => el("li", {}, m.say, el("span.soft", {}, `  →  ${m.did || "nothing"}`))))) : null] : null];
+  }],
+  settings: ["Settings", "settings", s => {
+    const v = s.values, set = (name, value) => run("set", {name, value}, r => { draw("settings", r); if (name === "name") $("brand").textContent = r.name; });
+    const sw = (k, title, more) => row(text(title, more), el("input.sw", {type: "checkbox", checked: !!(k === "login" ? s.login : v[k]), "aria-label": title, onchange: e => set(k, e.target.checked)}));
+    const pick = (k, title, more, options) => row(text(title, more), el("select.box", {"aria-label": title, onchange: e => set(k, e.target.value)},
+      options.map(([id, words]) => el("option", {value: id, selected: v[k] === id}, words))));
+    const name = el("input.box", {value: s.name, "aria-label": "Name"}), combo = el("input.box", {placeholder: "ctrl+alt+n", "aria-label": "Shortcut"}), does = el("input.box", {placeholder: "open Notes", "aria-label": "Request"});
+    return [head("Settings", "Changes work straight away."),
+      el("h2", {}, "General"), el("div.list", {}, row(text("What you call it", "Say it first when others are talking"), el("form.pair", {onsubmit: e => { e.preventDefault(); set("name", name.value); }}, name, el("button.b", {type: "submit"}, "Rename"))),
+        pick("tray", "On the screen", "The small icon can be dragged anywhere", [["auto", "Icon, bar when needed"], ["mini", "Small icon"], ["wide", "Wide bar"]]),
+        pick("pace", "Pointer speed", "How long it lets you follow each step", [["fast", "Fast, no waiting"], ["normal", "Normal"], ["slow", "Slow, easy to follow"]]),
+        sw("login", "Start when you log in")),
+      el("h2", {}, "Voice"), el("div.list", {}, row(mark(s.voice), text("Speech model", s.voice ? "Ready. It runs on this Mac, and hears whispers too" : "Not downloaded yet, about 650 MB"), s.voice ? null : meter("voice", s.busy) || btn("Download", async () => { await run("voice"); go("settings"); })),
+        pick("language", "You speak", "Typing works in all of them either way", [["english", "English"], ["hindi", "Hindi"], ["both", "Hindi, Hinglish and English"]]),
+        sw("watch", "Keep an eye on the screen", "So that “what did that error say?” and “tell me when it is done” work. Read on this Mac, ten minutes in memory, never saved"),
+        sw("live_always", "Keep sharing on", "Once you have agreed to share, it stays on whenever I run, until you say “stop sharing”. Voice and screen go to Google's Gemini, silence does not"),
+        pick("live_view", "When you share your screen", "It goes to Google's Gemini while you share, and only then", [["window", "Only the window in front"], ["screen", "The whole screen"]]),
+        pick("online_ear", "When I cannot make out a phrase", "Google's Gemini may listen to that one phrase. On its free plan Google may use it", [["ask", "Ask me once"], ["on", "Let Gemini listen"], ["off", "Keep it on this Mac"]]),
+        sw("careful", "Ignore other people talking", "Off: acts on everything it hears. On: only on its name and clear commands"), sw("own_voice", "Only my voice", "Say “learn my voice” first and read eight sentences. That also teaches me how you say things. It stays on this Mac, and “forget my voice” deletes it"), sw("speak", "Speak replies aloud")),
+      el("h2", {}, "Safety"), el("div.list", {}, sw("few_questions", "Ask less", "Types and clicks without asking. Only before paying, deleting, letting somebody in, and sending what you did not just tell it to send"), sw("confirm_all", "Ask before every step", "For when you want to see each step first"), sw("pause_on_mouse", "Stop when I move the mouse"),
+        sw("terminal", "Run terminal commands", "Commands that only look or open run straight away. Others wait for your yes"), sw("allow_scripts", "Requests from Shortcuts, Siri and scripts"), sw("history", "Keep a history on this Mac")),
+      el("h2", {}, "Permissions"), el("div.list", {}, s.ready.map(need)),
+      el("h2", {}, "Keyboard shortcuts"), el("div.list", {}, s.keys.map(k => row(text(k.keys, k.words), sign("remove", "Remove", async () => swap(await run("set_key", {keys: k.keys, request: ""}), "settings"))))),
+      el("form.pair", {onsubmit: async e => { e.preventDefault(); swap(await run("set_key", {keys: combo.value, request: does.value}), "settings"); }}, combo, el("span.soft", {}, "does"), does, el("button.b", {type: "submit"}, "Add")),
+      el("p.soft.small.gap", {}, `Version ${s.version}  `, btn("Open the settings file", () => run("file"), ".quiet"))];
+  }],
+  setup: ["", "state", s => {
+    const left = s.ready.filter(r => r.must && !r.ok).length;
+    clearTimeout(setup.timer);
+    if (left) setup.timer = setTimeout(() => { if (here === "setup") go("setup"); }, 2500);
+    return [el("div.hero", {}, logo(60), el("div", {}, el("h1", {}, left ? `Hi, I am ${s.name}` : "Ready"),
+        el("p.soft", {}, left ? "Two things have to be on before I can do anything. This page notices by itself when they are." : "Try something harmless first. Watch my pointer do it."),
+        left ? null : btn("Open Notes and type hello", () => call("ask", {text: "open Notes and type hello"}), ".go"))),
+      el("div.list", {}, s.ready.map(need)),
+      el("p.soft.gap", {}, "Control-Option-Space opens the bar anywhere. Esc twice stops me. I always ask before I send, delete or buy something."), btn("Go to Home", () => go("home"), ".quiet")];
+  }],
+};
+const setup = {};
+const head = (title, more) => el("div", {}, el("h1", {}, title), el("p.soft.lead", {}, more));
+function need(r) {
+  const fix = {access: () => run("permission", {which: "access"}), screen: () => run("permission", {which: "screen"}), model: () => go("models"),
+    voice: async () => { await run("voice"); toast("Downloading the speech model. You can go on using me."); }}[r.id];
+  return row(mark(r.ok, r.must), text(r.title, r.why), r.ok ? null : btn({access: "Open settings", screen: "Allow", model: "Choose", voice: "Download"}[r.id], fix, r.must ? ".go" : ""));
+}
+function past(r0) {
+  const when = new Date(r0.at * 1000), day = when.toDateString() === new Date().toDateString() ? "" : when.toLocaleDateString([], {day: "numeric", month: "short"}) + " ";
+  const how = r0.tier === "planner" ? (r0.by || "a model") : "no model", took = r0.ms < 1000 ? r0.ms + " ms" : (r0.ms / 1000).toFixed(1) + " s";
+  const rate = async good => { const r = await run("rate", {said: r0.said, good}); if (r && !r.error) go(here); };
+  const lines = r0.steps.length > 1 ? el("details", {}, el("summary", {}, `${r0.steps.length} steps`), el("ol", {}, r0.steps.map(x => el("li", {}, x)))) : null;
+  const rated = r0.good === undefined ? null : el("span.tag", {}, r0.good ? "marked right" : "marked wrong");
+  return row(mark(r0.ok), el("div.t.sel", {title: `${took}, ${how}`}, el("b", {}, r0.said), r0.reply ? el("div.soft.small.clip", {}, r0.reply) : null, lines),
+    rated, el("div.acts", {}, rated || ["answer", "memory"].includes(r0.tier) ? null : [sign("up", "That was right", () => rate(true)), sign("down", "That was wrong", () => rate(false))],
+      sign("again", "Do it again", () => call("ask", {text: r0.said}))),
+    el("span.when", {}, `${day}${when.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}`));
+}
+function draw(name, data) {
+  if (!name) return;
+  $("page").replaceChildren(...PAGES[name][2](data).flat(4).filter(Boolean));
+  if (data.name) $("brand").textContent = data.name;
+  if (data.model) $("foot").textContent = data.model;
+  setMood(mood);
+}
+async function go(name) {
+  name = PAGES[name] ? name : "home";
+  const same = here === name, top = $("main").scrollTop;
+  here = name;
+  document.querySelectorAll("#tabs button").forEach(b => b.dataset.page === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  const data = await call(PAGES[name][1]);
+  if (here !== name) return;
+  if (data.error) { toast(data.error); return; }
+  draw(name, data);
+  $("main").scrollTop = same ? top : 0;
+}
+$("tabs").append(...Object.entries(PAGES).filter(([, p]) => p[0]).map(([k, p]) => el("button", {type: "button", "data-page": k, onclick: () => go(k)}, icon(k), p[0])));
+if (!window.webkit?.messageHandlers?.desk || !{{glass}}) document.body.classList.add("plain");
+$("mini").replaceWith(logo(26));
+setMood("idle");
+send({id: 0, do: "ready"});
+go("home");
+</script>
+</body>
+</html>

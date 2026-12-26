@@ -1,0 +1,4 @@
+name = "Chrome"
+about = "Tips for the model"
+app = "Google Chrome"
+tips = "cmd+l focuses the address bar, cmd+t opens a tab, cmd+shift+a searches open tabs, cmd+f finds on the page."

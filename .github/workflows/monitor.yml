@@ -1,0 +1,44 @@
+# A weekly health note in one issue that is rewritten each time. Plain commands, no model, so it costs nothing and needs no secret.
+name: Monitor
+on:
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  actions: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Write the report
+        run: |
+          week=$(date -u -d '7 days ago' +%F)
+          old=$(date -u -d '14 days ago' +%F)
+          {
+            echo "Written by a workflow each Monday. Last run: $(date -u +%F)."
+            echo; echo "### Health"
+            echo "- Latest CI on main: $(gh run list -R "$REPO" -w CI -b main -L 1 --json conclusion -q '.[0].conclusion // "none"')"
+            echo "- Failed CI runs this week: $(gh run list -R "$REPO" -w CI -b main --created ">=$week" -s failure --json databaseId -q length)"
+            echo "- Stars: $(gh api "repos/$REPO" -q .stargazers_count), forks: $(gh api "repos/$REPO" -q .forks_count)"
+            echo; echo "### Waiting for an answer for more than two weeks"
+            gh issue list -R "$REPO" -S "is:open updated:<$old -label:monitor" -L 15 --json number,title -q '.[] | "- #\(.number) \(.title)"'
+            echo; echo "### Open pull requests"
+            gh pr list -R "$REPO" -L 15 --json number,title,reviewDecision -q '.[] | "- #\(.number) \(.title) (\(.reviewDecision // "not reviewed"))"'
+            echo; echo "### Known holes in what we depend on"
+            uv export --no-hashes --no-emit-project -q > /tmp/needs.txt && (uvx pip-audit -r /tmp/needs.txt 2>&1 | tail -15 || true)
+          } > /tmp/report.md
+      - name: Put it in the one monitor issue
+        run: |
+          gh label create monitor -R "$REPO" -c 7c2ee6 -d "Weekly health report" 2>/dev/null || true
+          number=$(gh issue list -R "$REPO" -l monitor -s open -L 1 --json number -q '.[0].number')
+          if [ -n "$number" ]; then gh issue edit "$number" -R "$REPO" -F /tmp/report.md
+          else gh issue create -R "$REPO" -t "Weekly health report" -l monitor -F /tmp/report.md; fi

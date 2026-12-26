@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run --extra dev pytest:*)",
+      "Bash(uv run --extra dev ruff:*)",
+      "Bash(uv run prontus bench)",
+      "Bash(prontus doctor:*)",
+      "Bash(prontus learned)",
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "prontus",
+  "version": "0.1.0",
+  "description": "Fast, local control of your Mac: open apps, click, type and read the screen, with a yes from you before anything risky.",
+  "author": { "name": "Tanmay Mishra" },
+  "license": "Apache-2.0"
+}

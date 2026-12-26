@@ -1,0 +1,32 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --python ${{ matrix.python }} --extra dev ruff check .
+      - run: uv run --python ${{ matrix.python }} --extra dev --with numpy pytest -q
+      - name: Everyday requests that need no model
+        run: uv run --python ${{ matrix.python }} prontus test --quick
+      - name: The bar and the window on a real Mac
+        if: runner.os == 'macOS'
+        timeout-minutes: 3
+        run: uv run --python ${{ matrix.python }} python tests/real_mac.py
+      - if: always() && runner.os == 'macOS' && matrix.python == '3.13'
+        uses: actions/upload-artifact@v4
+        with: {name: pictures, path: pictures, if-no-files-found: ignore}

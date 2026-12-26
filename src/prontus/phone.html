@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prontus">
+<meta name="theme-color" content="#faf7ff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15101f" media="(prefers-color-scheme: dark)">
+<title>Prontus</title>
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<style>
+:root{--bg:#f7faf9;--ink:#15201f;--soft:#50605f;--line:#d9e4e2;--card:#fff;--go:#0b7a77;--on-go:#fff;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#101515;--ink:#eef3f2;--soft:#a3b1af;--line:#26302f;--card:#182020;--go:#3fd9bf;--on-go:#03231f}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:max(14px,env(safe-area-inset-top)) 18px 10px;border-bottom:1px solid var(--line)}
+h1{font-size:22px;margin:0;flex:1}
+#status{color:var(--soft);font-size:15px}
+#log{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+#log p{margin:0;max-width:88%;overflow-wrap:anywhere;white-space:pre-wrap}
+.you{align-self:flex-end;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:18px 18px 4px 18px}
+.step{color:var(--soft);font-size:15px;padding-left:14px;border-left:2px solid var(--line)}
+.problem{border-left:3px solid var(--go);padding-left:12px}
+.hint{color:var(--soft)}
+#question{margin:0 14px 12px;padding:16px;background:var(--card);border:2px solid var(--go);border-radius:16px}
+#question h2{font-size:19px;margin:0 0 4px;overflow-wrap:anywhere}
+#question p{margin:0 0 14px;color:var(--soft);overflow-wrap:anywhere}
+.row{display:flex;gap:10px}
+button{font:inherit;font-weight:600;min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button.go{background:var(--go);color:var(--on-go);border-color:var(--go)}
+.row button{flex:1}
+form{display:flex;gap:10px;align-items:flex-end;padding:10px 14px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+textarea{flex:1;min-width:0;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 14px;resize:none;max-height:30dvh}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.logo{position:relative;width:40px;height:40px;flex:none}
+.logo img{position:relative;display:block}
+.logo::before{content:"";position:absolute;inset:-3px;border-radius:14px;opacity:0;transition:opacity .3s;background:conic-gradient(from var(--a),#2fe0be,#ffa62b,#0a8488,#2fe0be)}
+.busy .logo::before{opacity:1;animation:turn 1.4s linear infinite}
+@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes turn{to{--a:360deg}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+#log p.new{animation:rise .28s cubic-bezier(.2,.8,.2,1)}
+#question:not([hidden]){animation:rise .28s cubic-bezier(.2,.8,.2,1)}
+button{transition:transform .12s}button:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header id="top"><span class="logo"><img src="/icon.png" alt="" width="40" height="40"></span><h1 id="name">Prontus</h1><span id="status" role="status">Connecting…</span><button id="stop" hidden>Stop</button></header>
+<main id="log" aria-live="polite"></main>
+<section id="question" role="alertdialog" aria-labelledby="what" aria-describedby="why" hidden>
+  <h2 id="what"></h2><p id="why"></p>
+  <div class="row"><button id="no">Don’t</button><button id="yes" class="go">Do it</button></div>
+</section>
+<form id="form">
+  <textarea id="text" rows="1" placeholder="Tell your Mac what to do" aria-label="Tell your Mac what to do" enterkeyhint="send" autocomplete="off"></textarea>
+  <button class="go">Send</button>
+</form>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let key = location.hash.slice(1);
+try { if (key) localStorage.setItem("prontus", key); else key = localStorage.getItem("prontus") || ""; } catch {}
+let turn = -1, asked = null, drawn = 0;
+
+async function call(path, body) {
+  const res = await fetch(path, { method: body ? "POST" : "GET", headers: { authorization: "Bearer " + key },
+    body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 401) throw new Error("unpaired");
+  if (!res.ok) throw new Error("failed");
+  return res.json();
+}
+function show(s) {
+  const log = $("log"), low = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  log.replaceChildren(...s.lines.map((l, i) => { const p = document.createElement("p"); p.className = l.who + (drawn && i >= drawn ? " new" : ""); p.textContent = l.text; return p; }));
+  if (!s.lines.length) {
+    const p = document.createElement("p"); p.className = "hint";
+    p.textContent = "Try “open Notes and type hello”. To talk, use the microphone on your keyboard."; log.append(p);
+  }
+  $("name").textContent = document.title = s.name;
+  drawn = s.lines.length;
+  $("top").classList.toggle("busy", s.busy && !s.question);
+  if (low) log.scrollTop = log.scrollHeight;
+  $("status").textContent = s.question ? "Waiting for you" : s.busy ? "Working…" : "Ready";
+  $("stop").hidden = !s.busy;
+  asked = s.question ? s.question.id : null;
+  $("question").hidden = !asked;
+  if (asked) { $("what").textContent = s.question.what + "?"; $("why").textContent = "Asking because " + s.question.why + "."; }
+}
+async function follow() {
+  for (;;) {
+    try { const s = await call("/api/state?since=" + turn); turn = s.turn; show(s); }
+    catch (e) {
+      $("question").hidden = true;
+      if (e.message === "unpaired") { $("status").textContent = "Not paired. Scan the code on your Mac again."; return; }
+      $("status").textContent = "Mac not reachable"; turn = -1;
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  }
+}
+function send(e) {
+  e?.preventDefault();
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("text").value = ""; grow();
+  call("/api/ask", { text }).catch(() => { $("text").value = text; grow(); $("status").textContent = "Not sent. Try again."; });
+}
+function grow() { const t = $("text"); t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
+function reply(yes) { if (asked) { call("/api/answer", { id: asked, yes }).catch(() => {}); $("question").hidden = true; } }
+$("form").addEventListener("submit", send);
+$("text").addEventListener("input", grow);
+$("text").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) send(e); });
+$("stop").addEventListener("click", () => call("/api/stop", {}).catch(() => {}));
+$("yes").addEventListener("click", () => reply(true));
+$("no").addEventListener("click", () => reply(false));
+grow(); follow();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+name = "Notes, Reminders and Mail"
+about = "Quick capture in Apple's own apps"
+
+[[command]]
+say = ["take a note {text}", "make a note saying {text}"]
+steps = [["open", "Notes"], ["press", "cmd+n"], ["wait", "0.4"], ["type", "{text}"]]
+
+[[command]]
+say = ["remind me to {text}", "add {text} to my reminders"]
+steps = [["open", "Reminders"], ["press", "cmd+n"], ["wait", "0.4"], ["type", "{text}"]]
+
+[[command]]
+say = ["new email", "write an email", "compose an email"]
+steps = [["open", "Mail"], ["press", "cmd+n"]]

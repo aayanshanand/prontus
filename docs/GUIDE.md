@@ -1,0 +1,118 @@
+# Using Prontus
+
+Version 0.1. It is early software that clicks and types on your Mac, so keep banking, health and company secrets away from it for now.
+
+## Before you install
+
+| Need | Why |
+|---|---|
+| A Mac with Apple Silicon | Intel Macs run plain commands, but local models are slow |
+| [uv](https://docs.astral.sh/uv/) | installs the `prontus` command (the installer uses Homebrew to get it if it can) |
+| [Ollama](https://ollama.com/download), opened once | only for a model on your Mac |
+| Space for downloads | 3 to 9 GB for a local model, about 650 MB for speech, 840 MB more for the second speech model |
+
+## Install
+
+```sh
+git clone https://github.com/tanmayarya29/prontus && cd prontus
+./install.sh
+```
+
+The installer asks before each large download. `./install.sh --yes` takes the recommended answer to every question, which includes
+turning on terminal commands (each still needs your yes), connecting your other AI apps, allowing Shortcuts and scripts, adding
+agents and MCP servers to Claude Code, and, if Claude Code is installed, letting Claude help with hard requests.
+
+The `prontus` command runs from the folder you cloned, so keep that folder.
+
+## First run
+
+1. Open Prontus from your Applications folder. It sits in the menu bar.
+2. Allow it under **System Settings > Privacy & Security > Accessibility** (macOS 27 calls this Device Control and Data Access).
+   Microphone and Screen Recording are asked for when you first use voice or screen sharing.
+3. Press Control-Option-Space and type `open Notes and type hello`.
+4. If something does not work, run `prontus doctor`.
+
+## Keys
+
+| Keys | Does |
+|---|---|
+| Control-Option-Space | show or hide the bar |
+| Control-Option-M | microphone on or off |
+| Control-Option-. or Esc twice | stop |
+
+Add your own with `prontus keys "ctrl+alt+n" "open Notes"`.
+
+## Things to say
+
+| Want | Say |
+|---|---|
+| Open and type | `open Notes and type buy milk` |
+| Sound | `awaaz kam karo` |
+| Video | `youtube pe lofi chalao` |
+| A reply | `reply that Friday works` |
+| Ask about the page | `is page pe refund ke baare mein kya likha hai` |
+| Teach it a phrase | `when I say good night, lock the screen` |
+| Correct it | `no, I meant Slack` |
+| Remember something | `remember that my manager is Priya` |
+| Share your screen (needs your own Gemini key) | `share my screen`, then `stop sharing` |
+
+It asks before paying, deleting, or sending something you did not tell it to send. For deleting and paying, name it: `yes, delete it`.
+
+## Choosing who does the thinking
+
+Most everyday commands need no model. For the rest:
+
+| Command | What it does |
+|---|---|
+| `prontus models` | free models, and which fit this Mac |
+| `prontus use local` | a model on your Mac |
+| `prontus use claude` | your own Claude plan, through Claude Code |
+| `prontus helper claude` | Claude only for hard requests |
+| `prontus helper none` | no helper |
+
+Settings are in `~/.prontus/config.toml`. Set `offline = true` and nothing leaves your Mac. Otherwise the text of the front window
+can go to the model you chose, and while you share your screen your voice and pictures of the window go to Google.
+
+## Other ways in
+
+| Command | What it does |
+|---|---|
+| `prontus do "take a screenshot"` | one request from the terminal |
+| `prontus phone` | use your Mac from your phone |
+| `prontus connect` | let Claude, Codex, Gemini CLI, Copilot and Cursor use it |
+| `prontus scripts on` | let Apple Shortcuts, Siri and your scripts send requests |
+| `prontus skills --add file.toml` | teach it an app |
+| `prontus app --login on` | start when you log in |
+
+## When something is wrong
+
+| Problem | Try |
+|---|---|
+| It does not click or type | `prontus doctor`, then check Accessibility. After the app is rebuilt, macOS asks again |
+| The local model does not answer | open the Ollama app, then `prontus models` |
+| It mishears you | `prontus mic`, `prontus language hindi` (or `english`, `both`), then say `learn my voice` |
+| It did the wrong thing | say `no, I meant ...`, and please [report the request](https://github.com/tanmayarya29/prontus/issues/new/choose) |
+
+`prontus test --quick` shows what it understands without a model. It uses made-up screens and touches nothing on your Mac.
+
+## Update
+
+```sh
+git pull && ./install.sh
+```
+
+## Uninstall
+
+```sh
+prontus app --login off
+```
+
+Quit Prontus, then:
+
+```sh
+uv tool uninstall prontus
+```
+
+Move `~/Applications/Prontus.app` to the Trash. `~/.prontus` holds your settings, history, memory and downloads; delete it only if
+you no longer want them. If you connected other AI apps or ran the Claude Code setup, remove the `prontus` entry from their MCP
+settings (for Claude Code: `claude mcp remove --scope user prontus`). Any keys you saved are in Keychain Access.

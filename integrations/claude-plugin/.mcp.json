@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "prontus": { "command": "prontus", "args": ["mcp"] }
+  }
+}

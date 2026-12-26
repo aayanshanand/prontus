@@ -1,0 +1,87 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "prontus"
+version = "0.1.0"
+description = "Talk or type, and your Mac does it. Local-first, and most commands need no model at all."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = [
+  "rapidfuzz>=3.9",
+  "pyobjc-framework-Cocoa>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-Quartz>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-ApplicationServices>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-WebKit>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-EventKit>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-AVFoundation>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-Vision>=11; sys_platform == 'darwin'",
+]
+
+[project.optional-dependencies]
+voice = ["sherpa-onnx>=2.0", "sounddevice>=0.5", "numpy>=1.26"]
+phone = ["segno>=1.6"]
+mcp = ["mcp>=2.0,<3"]
+dev = ["pytest>=8", "ruff>=0.6", "mcp>=2.0,<3"]
+
+[project.urls]
+Homepage = "https://github.com/tanmayarya29/prontus"
+Issues = "https://github.com/tanmayarya29/prontus/issues"
+
+[project.scripts]
+prontus = "prontus.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/prontus"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S"]
+ignore = ["S101", "S603", "S607", "S110", "SIM105"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "E501"]
+"src/prontus/hindi.py" = ["E501"]
+"src/prontus/memory.py" = ["E501"]
+"src/prontus/exam.py" = ["E501"]
+"src/prontus/cli.py" = ["E501"]
+"src/prontus/tasks.py" = ["E501"]
+"src/prontus/whose.py" = ["E501"]
+"src/prontus/scene.py" = ["E501"]
+"src/prontus/past.py" = ["E501"]
+"src/prontus/sight.py" = ["E501"]
+"src/prontus/strokes.py" = ["E501", "S311"]
+"src/prontus/eyes.py" = ["E501"]
+"src/prontus/desk.py" = ["E501"]
+"src/prontus/window.py" = ["E501"]
+"src/prontus/bar.py" = ["E501"]
+"src/prontus/told.py" = ["E501"]
+"src/prontus/power.py" = ["E501"]
+"tests/test_quick.py" = ["E501"]
+"src/prontus/models.py" = ["E501"]
+"src/prontus/config.py" = ["E501"]
+"src/prontus/safety.py" = ["E501"]
+"src/prontus/eager.py" = ["E501"]
+"src/prontus/backends/mac.py" = ["E501"]
+"src/prontus/planners/auto.py" = ["E501"]
+"src/prontus/guide.py" = ["E501"]
+"src/prontus/system.py" = ["E501"]
+"src/prontus/answers.py" = ["E501"]
+"src/prontus/machine.py" = ["E501"]
+"src/prontus/personal.py" = ["E501"]
+"src/prontus/attention.py" = ["E501"]
+"src/prontus/correct.py" = ["E501"]
+"src/prontus/history.py" = ["E501"]
+"src/prontus/reflex.py" = ["E501"]
+"src/prontus/planners/base.py" = ["E501"]
+"src/prontus/engine.py" = ["E501"]
+"src/prontus/shell.py" = ["E501"]

@@ -1,0 +1,12 @@
+name = "Slack"
+about = "Message people and jump to channels"
+app = "Slack"
+tips = "cmd+k opens the switcher: type a person or channel, then return. shift+return adds a line without sending."
+
+[[command]]
+say = ["message {person} on slack saying {text}", "slack {person} saying {text}"]
+steps = [["open", "Slack"], ["press", "cmd+k"], ["type", "{person}"], ["wait", "0.8"], ["pick", "return"], ["wait", "0.8"], ["type", "{text}"], ["press", "return"]]
+
+[[command]]
+say = ["go to {channel} on slack", "open {channel} in slack"]
+steps = [["open", "Slack"], ["press", "cmd+k"], ["type", "{channel}"], ["wait", "0.8"], ["pick", "return"]]

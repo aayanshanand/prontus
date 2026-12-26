@@ -1,0 +1,8 @@
+name = "Finder"
+about = "Jump to a folder"
+app = "Finder"
+tips = "cmd+shift+g goes to a folder by path. return renames the selected file, cmd+o opens it."
+
+[[command]]
+say = ["go to folder {path}", "open folder {path}"]
+steps = [["open", "Finder"], ["press", "cmd+shift+g"], ["wait", "0.4"], ["type", "{path}"], ["wait", "0.3"], ["press", "return"]]

@@ -12,6 +12,9 @@ uv run prontus test --quick                 # everyday requests that need no mod
 ```
 
 ## Good first changes
+Start with the [good first issues](https://github.com/tanmayarya29/prontus/labels/good%20first%20issue). Questions and ideas go in
+[Discussions](https://github.com/tanmayarya29/prontus/discussions).
+
 - **A skill** for an app you use: a small TOML file, see [`skills/`](src/prontus/skills). No Python needed.
 - **Your language.** [`hindi.py`](src/prontus/hindi.py) shows how one is added.
 - **A guide line** for an app in [`guide.py`](src/prontus/guide.py).

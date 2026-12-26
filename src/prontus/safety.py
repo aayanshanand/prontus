@@ -345,6 +345,10 @@ _YES = re.compile(r"(?:ok|okay|yes|confirm|continue|proceed|submit|done|next|go 
 _REMOVE_IT = re.compile(r"\b(?:delete|remove|erase|discard|trash|hata\w*|mita\w*)\b|हटा|मिटा|डिलीट", re.I)
 
 
+# Takes something away, though not always for good: asked about unless they asked for it.
+_GOES = re.compile(r"\b(?:move to (?:the )?(?:trash|bin)|trash|bin|remove(?! (?:\w+ )?filters?\b)|clear (?:all|history|data|browsing|cache|chat|conversation)|reset(?! (?:zoom|filters?)\b)|unsubscribe)\b", re.I)
+
+
 def _said_so(label: str, said: str) -> bool:
     """They named this very thing just now: "empty the trash", "merge it"."""
     words = {w for w in re.findall(r"[a-z]{4,}", label.lower())} - {"account", "access", "with", "this", "free", "item", "items"}
@@ -356,6 +360,8 @@ def _matters(text: str, said: str) -> bool:
         return True
     if lost := _LOST.search(text):
         return not (_said_so(lost[0], said) if _FOREVER.search(text) else _REMOVE_IT.search(said) and not negated(said))
+    if (goes := _GOES.search(text)) and not (_said_so(goes[0], said) or _REMOVE_IT.search(said) and not negated(said)):
+        return True
     return bool((opens := _LETS_IN.search(text)) and not _said_so(opens[0], said))
 
 
@@ -373,7 +379,9 @@ def bold(decision: Decision, step: Step, snap: Snapshot, said: str) -> Decision:
     if step.kind in {"click", "double_click", "right_click"}:
         if not label and (step.risky or snap.dialog or _messaging(snap)):
             return decision  # nobody knows what it is, and here that could matter
-        if _matters(label, said):
+        folder = step.role in {"link", "row", "tab"} and label.lower() in {"trash", "bin"}  # going to look in it takes nothing away
+        over = snap.dialog and re.search(r"\breplace\b", label, re.I) and not re.search(r"\b(?:replace|overwrite)\b", said, re.I)  # "already exists": the old one is lost
+        if not folder and (over or _matters(label, said)):
             return decision
         if _YES.fullmatch(label) and _matters(" ".join([snap.title, *(e.label for e in snap.elements if snap.dialog)]), said):
             return decision  # "OK" means whatever the question above it says

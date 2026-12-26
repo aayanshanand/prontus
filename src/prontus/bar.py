@@ -1287,7 +1287,7 @@ class Bar:
 
     def _paused(self, text: str) -> None:
         """They may be done speaking. Get ready for it, without doing or showing anything."""
-        if not self.cfg.think_ahead or self.engine.running or self.engine.asking or self._words is not None or self._started or self._ear.typing:
+        if not self.cfg.think_ahead or self.engine.running or self.engine.asking or self._words is not None or self._started or self._ear.typing or self.whose.lessons is not None:
             return
         if not text or self.sharing.on and not does(text):
             self.engine.prepare()

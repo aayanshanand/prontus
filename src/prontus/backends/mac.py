@@ -347,7 +347,7 @@ class MacBackend:
     def glance(self) -> Snapshot:
         pid, app = self._front()
         self._wake(pid, app)
-        window, focus = _get(app, "AXFocusedWindow"), _get(app, "AXFocusedUIElement")
+        window, focus = _get(app, "AXFocusedWindow") or _get(app, "AXMainWindow"), _get(app, "AXFocusedUIElement")
         elements = []
         if focus is not None:
             a = _read(focus)

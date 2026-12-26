@@ -64,7 +64,7 @@ LONGEST = 300.0  # seconds one request may work for
 ALONE = 80.0     # and when only the small model on this Mac is left, which gets lost in long tasks
 LONG_TASK = 3600.0, 150  # and one with a plan: seconds, and looks at the screen
 RETRY_AFTER = 1.0, 5.0, 15.0  # seconds to wait when a model fails in the middle of a task, before it is asked again
-_NO_RETRY = re.compile(r"limit|refused|no key|not installed|not downloaded|^Stopped|cannot see|small model", re.I)
+_NO_RETRY = re.compile(r"limit|is off\b|API_KEY|refused|no key|not installed|not downloaded|^Stopped|cannot see|small model", re.I)
 
 
 def _moved(then: Snapshot, now: Snapshot) -> bool:
@@ -111,6 +111,7 @@ class Engine:
         self.withdraw: Callable[[], None] = lambda: None  # closes the open question, set by whoever shows it
         self.on_target = on_target or (lambda step, rect: None)
         self.max_rounds, self.confirm_all, self.log_path, self.few = max_rounds, confirm_all, log_path, few
+        self._offer, self._pressed = "", set()
         self.name, self.skills = name, skills or Skills(builtin=False)
         self._held = 0.0      # since when it stands still, waiting for the owner to finish speaking
         self.bold = False     # no questions about typing and clicking, see safety.bold
@@ -602,11 +603,11 @@ class Engine:
         self._planning = True
         try:
             wanted = "; then: ".join([goal.text, *(c for c in goal.changes if not goes_on(c))])
-            return self._plan(f"{wanted}\nYou last said: {goal.reply or 'nothing'}\nThe owner answers yes. Do what you offered, or finish the goal. "
-                              "Look at the screen first, and do not repeat what already took effect, above all nothing that sends, submits or pays.",
-                              snap, hard=True)
+            self._offer = (f"You last said: {goal.reply or 'nothing'}. The owner answers yes. Do what you offered, or finish the goal. "
+                           "Look at the screen first, and do not repeat what already took effect, above all nothing that sends, submits or pays")
+            return self._plan(wanted, snap, hard=True)
         finally:
-            self._planning = False
+            self._planning, self._offer = False, ""
 
     def _see_through(self, goal: Goal, request: str, result: Result, use_planner: bool) -> Result:
         """Look whether the goal is really reached, and if not, take the steps that are missing."""
@@ -734,6 +735,10 @@ class Engine:
         muddled, wrong = 0, ""  # replies that were not steps, one after another
         dropped = 0           # times in a row that the model failed in the middle of the work
         dead = 0              # clicks and addresses on the web that led nowhere
+        self._pressed = set()  # buttons that showed nothing: pressing one again could undo it, or do it twice
+        if self._offer:
+            notes.append(self._offer)
+            self._offer = ""
         while rounds < most and time.monotonic() - began < longest:
             rounds += 1
             self.emit("thinking", self.by if hasattr(self.planner, "used") else "")
@@ -931,9 +936,9 @@ class Engine:
             stuck = self._led_nowhere(done, snap) if end.status in {"done", "continue"} and not explain else ""
             if stuck:
                 dead, clean_run = dead + 1, False
-                notes.append(f"{stuck} Try another way: a control with a similar name, the site's menu, its search box, scrolling, cmd+f, or a url step straight to the page")
+                notes.append(stuck)
                 hard = hard or dead >= 2
-                if end.status == "done" and dead <= 2:
+                if end.status == "done" and dead <= 2 and rounds < most:
                     checked, end = True, End("continue", end.say)
             if end.status == "done" and not checked and opened_only(request, done) and not (
                     self.goals.now and wants_playing(wish(self.goals.now, request)) and searched_youtube(done)) and getattr(self.backend, "live", True):
@@ -1028,17 +1033,24 @@ class Engine:
             now = self.backend.snapshot()
         except ActionFailed:
             return ""
+        another = "Try another way: a control with a similar name, the site's menu, its search box, scrolling, cmd+f, or a url step straight to the page"
         if last.kind == "url":
-            words = [now.title, *(e.label for e in now.elements if e.role in {"text", "heading"} and len(e.label) < 80)]
-            return "That address led to a page that is not there." if any(_LOST.search(w) for w in words) else ""
+            words = [now.title, *(e.label for e in now.elements if e.role == "heading" and len(e.label) < 80)]
+            return f"That address led to a page that is not there. {another}" if any(_LOST.search(w) for w in words) else ""
 
         def shows(view: Snapshot) -> tuple:
             return view.app, view.title, tuple((e.role, e.label, e.value[:80]) for e in view.elements)
 
-        if shows(now) != shows(before) or safety.sends(last.label) or self._eyes is not None and self._eyes.flashed(lambda words: False):
-            return ""  # something happened, or it sends and must never be tried twice
-        return (f"Clicking “{last.label}” changed nothing that can be read. If it did take effect, such as a copy or a switch, say done; "
-                "do not click it again.")
+        if shows(now) != shows(before) or self._eyes is not None and self._eyes.flashed(lambda words: False):
+            return ""
+        if last.role in {"link", "tab"}:
+            return f"Clicking “{last.label}” opened nothing. {another}"
+        # A button can work without a word on the screen changing: a like, a cart, a payment. Never a second press.
+        self._pressed.add(last.label)
+        if safety.sends(last.label):
+            return ""
+        return (f"Clicking “{last.label}” changed nothing that can be read. It may well have worked: check what you can see and say so. "
+                "Do not press it, or another button that does the same, again.")
 
     def _went_wrong(self, done: list[Step], before: Snapshot) -> str:
         """An error message that the last click brought up. "Saved" is only true if the screen does not say otherwise."""
@@ -1213,6 +1225,8 @@ class Engine:
                 element, view = self._resolve(step, snap, fresh)
             else:
                 view = self.backend.glance()
+            if from_model and step.kind == "click" and element is not None and element.role in {"button", "menuitem"} and element.label in self._pressed:
+                raise ActionFailed(f"“{element.label}” was already pressed, and pressing it again could undo it or do it twice")
             if step.kind not in OUTSIDE:
                 if view.app != self._app and self._planning and from_model and done:
                     self._wait_for_owner()
@@ -1531,7 +1545,7 @@ def _card_for(steps: list[Step]) -> dict | None:
     return None
 
 
-_LOST = re.compile(r"\b404\b|page not found|page (?:you requested )?(?:does not|doesn.t|could not be) (?:exist|found)|this page isn.t available|site can.t be reached|ERR_[A-Z_]{4,}", re.I)
+_LOST = re.compile(r"\b404\b(?=\W*(?:error|not found|page))|\b(?:error|http)\W*404\b|^\W*404\W*$|page not found|page (?:you requested )?(?:does not|doesn.t|could not be) (?:exist|found)|this page isn.t available|site can.t be reached|ERR_[A-Z_]{4,}", re.I)
 
 # "and the second one" only means something after what was said before, so it is not worth learning.
 _REFERS = re.compile(r"^(and|also|then|no|not|instead|actually|aur|phir|nahi)\b|\b(same|again|other|another|second|third|one|ones|too|else|earlier|before|wahi|dusra|doosra)\b", re.I)

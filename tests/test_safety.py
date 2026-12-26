@@ -100,3 +100,26 @@ def test_the_question_cannot_hide_the_end_of_a_command():
     text = show("echo hello" + " " * 400 + "; rm -rf ~")
     assert "rm -rf ~" in text and "400 spaces" in text
     assert "rm -rf ~" in show("a" * 900 + "; rm -rf ~")
+
+
+@pytest.mark.parametrize("label", ["Move to Trash", "Move to Bin", "Remove", "Clear All", "Clear History", "Reset", "Unsubscribe"])
+def test_taking_something_away_is_asked_about_unless_they_said_so(label):
+    from prontus.safety import _matters
+
+    assert _matters(label, "tidy up this window for me please")
+
+
+def test_saying_it_is_enough():
+    from prontus.safety import _matters
+
+    assert not _matters("Move to Trash", "delete this file") and not _matters("Remove filter", "show all of them")
+
+
+def test_replace_over_an_old_file_is_asked_about():
+    from prontus.safety import Decision, Verdict, bold
+    from prontus.types import Snapshot, Step
+
+    ask, step = Decision(Verdict.CONFIRM, "replaces"), Step("click", label="Replace")
+    exists = Snapshot("Finder", "tax.pdf already exists", dialog=True)
+    assert bold(ask, step, exists, "save this as tax.pdf").verdict is Verdict.CONFIRM
+    assert bold(ask, step, exists, "replace the old tax file").verdict is Verdict.ALLOW

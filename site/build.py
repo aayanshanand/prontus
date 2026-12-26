@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "site" / "out"
 URL = "https://tanmayarya29.github.io/prontus/"
 REPO = "https://github.com/tanmayarya29/prontus"
+GOOGLE = "zWSAZq-YgTXg763gTh8JMe7cXnHlB38gDe44uLkZQ6Q"  # proves to Search Console that the site is ours; it is public
 INDEXNOW = "2c630780b73e5773240fdbe1e17efeb5"  # not a secret: it is served at this address so Bing and others accept our page list
 
 
@@ -35,6 +36,7 @@ FEATURES = [
 
 def page(name: str, title: str, about: str, body: str, data: dict | None = None) -> None:
     address = URL + ("" if name == "index.html" else name)
+    proof = f'<meta name="google-site-verification" content="{GOOGLE}">' if name == "index.html" else ""
     ld = f'<script type="application/ld+json">{json.dumps(data)}</script>' if data else ""
     (OUT / name).write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -42,6 +44,7 @@ def page(name: str, title: str, about: str, body: str, data: dict | None = None)
 <meta property="og:type" content="website"><meta property="og:title" content="{title}"><meta property="og:description" content="{about}">
 <meta property="og:url" content="{address}"><meta property="og:image" content="{URL}window.png">
 <meta name="twitter:card" content="summary_large_image"><link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">{ld}
+{proof}
 </head><body><div class="wrap">
 <nav aria-label="Main"><a class="home" href="./"><img src="icon.png" width="28" height="28" alt="">Prontus</a>
 <a href="download.html">Download</a><a href="guide.html">Guide</a><a href="{REPO}/blob/main/CONTRIBUTING.md">Contribute</a><a href="{REPO}">GitHub</a></nav>

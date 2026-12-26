@@ -88,8 +88,8 @@ It asks before each download, and before anything may leave your Mac. Then switc
 | Esc twice | stop |
 
 ## Private by design
-Requests, history, memory and what it learned stay in `~/.prontus`, readable only by you. With `offline = true` no text leaves the Mac.
-While you share your screen, your voice and pictures of the front window go to Google, and on its free plan Google may use them. If you allow a helper such as Claude, the text of the front window goes to it for hard requests and very busy windows. Passwords are never
+Requests, history, memory and what it learned stay in `~/.prontus`, readable only by you. With `offline = true` no model or helper outside your Mac sees anything. What you ask for from the internet, such as a web search, the weather or a speed test, still goes online.
+Screen sharing, once you agree to it, stays on whenever Prontus runs until you say "stop sharing" (`live_always = false` changes that). While you share your screen, your voice and pictures of the front window go to Google, and on its free plan Google may use them. If you allow a helper such as Claude, the text of the front window goes to it for hard requests and very busy windows. Passwords are never
 typed, and password managers are never read. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [SECURITY.md](SECURITY.md).
 
 ## Make it yours

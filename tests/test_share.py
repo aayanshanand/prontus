@@ -266,8 +266,8 @@ def test_a_cursor_is_no_change_and_a_line_of_text_is():
 
 
 def test_names_worth_telling_the_ear():
-    seen = unusual(["Tum Mile Full Video - Title Track | Emraan Hashmi, Soha Ali", "Save", "12345", "a@b.com", 'I drew Doraemon (I took "Doremone" to mean Doraemon) for you and opened it.'], 12)
-    assert "Emraan Hashmi" in seen and "Doraemon" in seen and "a@b.com" not in seen and len(unusual([f"Zorb{c}x" for c in "abcdefghijkl"])) == 7
+    seen = unusual(["Rain Song Full Video - Title Track | Aaravin Kelkar, Meera Nair", "Save", "12345", "a@b.com", 'I drew Doraemon (I took "Doremone" to mean Doraemon) for you and opened it.'], 12)
+    assert "Aaravin Kelkar" in seen and "Doraemon" in seen and "a@b.com" not in seen and len(unusual([f"Zorb{c}x" for c in "abcdefghijkl"])) == 7
 
 
 def test_what_it_mishears_again_and_again():

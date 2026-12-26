@@ -67,7 +67,7 @@ watch = true
 careful_ear = true
 # Begin thinking while you pause, before it is sure that you are done. Saves up to a second, and now and then costs one model call.
 think_ahead = true
-# Once you have said "learn my voice" and read five sentences aloud, only your voice counts. "Forget my voice" deletes it.
+# Once you have said "learn my voice" and read eight sentences aloud, only your voice counts. "Forget my voice" deletes it.
 own_voice = true
 
 # true: only ask before paying, deleting, and sending what you did not just tell it to send. false: ask before anything that changes something.

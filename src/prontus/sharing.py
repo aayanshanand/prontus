@@ -235,7 +235,7 @@ class Sharing:
         "send it?" is heard here, and never by way of the model that wants to send it."""
         if self._live is None or not self._live.on:
             return False
-        if self.bar.engine.asking or self.bar._words is not None:
+        if self.bar.engine.asking or self.bar._words is not None or self.bar.whose.lessons is not None:  # or it would act on the practice sentences
             self._live.hear(piece * 0)
             return False
         self._live.hear(piece)

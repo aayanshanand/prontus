@@ -54,7 +54,7 @@ Add your own with `prontus keys "ctrl+alt+n" "open Notes"`.
 | Teach it a phrase | `when I say good night, lock the screen` |
 | Correct it | `no, I meant Slack` |
 | Remember something | `remember that my manager is Priya` |
-| Share your screen (needs your own Gemini key) | `share my screen`, then `stop sharing` |
+| Share your screen (needs your own Gemini key) | `share my screen`, then `stop sharing`. It stays on until you do (`live_always`) |
 
 It asks before paying, deleting, or sending something you did not tell it to send. For deleting and paying, name it: `yes, delete it`.
 
@@ -70,7 +70,7 @@ Most everyday commands need no model. For the rest:
 | `prontus helper claude` | Claude only for hard requests |
 | `prontus helper none` | no helper |
 
-Settings are in `~/.prontus/config.toml`. Set `offline = true` and nothing leaves your Mac. Otherwise the text of the front window
+Settings are in `~/.prontus/config.toml`. Set `offline = true` and no model or helper outside your Mac sees anything; web searches, weather and speed tests you ask for still go online. Otherwise the text of the front window
 can go to the model you chose, and while you share your screen your voice and pictures of the window go to Google.
 
 ## Other ways in

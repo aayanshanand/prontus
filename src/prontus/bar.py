@@ -1104,13 +1104,13 @@ class Bar:
             return
 
         def go() -> None:
-            try:
-                AppHelper.callAfter(self.status.setStringValue_, "Getting ready to learn your voice…")
+            try:  # as a bubble: the small icon has no line of text, and the first time there is a download to wait for
+                AppHelper.callAfter(self._reply, "Getting ready to learn your voice…", False)
                 self.whose.fetch()
                 self.whose.begin()
                 AppHelper.callAfter(self._show_lesson, "")
             except Exception as e:  # no internet, or no room
-                AppHelper.callAfter(self.status.setStringValue_, f"I could not get what I need for that: {type(e).__name__}")
+                AppHelper.callAfter(self._reply, f"I could not get what I need for that: {type(e).__name__}", False)
 
         threading.Thread(target=go, daemon=True, name="learn").start()
 
@@ -1371,7 +1371,10 @@ class Bar:
             self.sharing.took(text)  # something to do: this Mac is quicker at it, and the live model is told so
         elif self.sharing.live and not self.engine.asking and self._words is None:
             text = self.attention.called(text) or text
-            if wants_share(text) or ends_share(text) or ALOUD.fullmatch(text.strip()) or SILENT.fullmatch(text.strip()) or len(text.split()) > 1 and self._certain(text) and not changes(text) and self.sharing.at_once(text):
+            if LEARN.fullmatch(text.strip()) or FORGET.fullmatch(text.strip()):  # the live model has no way to do these
+                self.sharing.took(text)
+                AppHelper.callAfter(self.ask, text)
+            elif wants_share(text) or ends_share(text) or ALOUD.fullmatch(text.strip()) or SILENT.fullmatch(text.strip()) or len(text.split()) > 1 and self._certain(text) and not changes(text) and self.sharing.at_once(text):
                 AppHelper.callAfter(self.ask, text)  # everything else is the live model's
             else:
                 since = time.monotonic() - 4

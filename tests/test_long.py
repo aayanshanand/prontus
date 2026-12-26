@@ -334,3 +334,22 @@ def test_a_price_of_404_is_not_a_missing_page():
     engine.confirm = lambda *a: True
     engine.run("open the flights page of Acme for me")
     assert len(brain.asked) == 1
+
+
+def _clicked(app, controls, step, request):
+    backend = SimBackend([SimApp(app, controls)])
+    Engine(backend, Scripted({"steps": [step], "status": "done", "say": "Done."})).run(request)
+    return [line for line in backend.log if "click" in line]
+
+
+def test_a_button_is_clicked_once_even_if_the_model_says_twice():
+    step = {"do": "double_click", "id": 0}
+    assert _clicked("Safari", [("button", "Follow")], step, "follow this person for me") == ["click Follow"]
+    assert _clicked("Safari", [("button", "Follow")], step, "double click on follow for me") == ["double_click Follow"]
+
+
+def test_a_file_in_finder_is_opened_with_two_clicks():
+    step = {"do": "click", "id": 0}
+    assert _clicked("Finder", [("row", "Invoice.pdf")], step, "can you open my invoice file") == ["double_click Invoice.pdf"]
+    assert _clicked("Finder", [("row", "Invoice.pdf")], step, "select my invoice file please") == ["click Invoice.pdf"]
+    assert _clicked("Finder", [("row", "Downloads")], step, "open my downloads folder list") == ["click Downloads"]

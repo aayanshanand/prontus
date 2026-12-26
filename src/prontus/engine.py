@@ -72,6 +72,23 @@ def _moved(then: Snapshot, now: Snapshot) -> bool:
     return (then.app, re.sub(r"\d+", "", then.title)) != (now.app, re.sub(r"\d+", "", now.title))
 
 
+# What answers to one click. A second one presses it again, or opens it twice.
+_ONCE = {"button", "link", "tab", "checkbox", "radio", "menuitem", "menu", "popup"}
+_TWICE = re.compile(r"\bdouble\b|\btwice\b|\bdo (?:baar|bar)\b|डबल|दो बार", re.I)
+_OPENS = re.compile(r"\b(?:open|launch|khol\w*)\b|खोल", re.I)
+_PICKS = re.compile(r"\b(?:select|choose|highlight|rename|delete|remove|move|copy|share|info|preview|compress|trash)\b", re.I)
+
+
+def _clicks(step: Step, element: Element, view: Snapshot, request: str) -> Step:
+    """One click or two, settled by what the thing is rather than by what a model guessed."""
+    if step.kind == "double_click" and element.role in _ONCE and not _TWICE.search(request):
+        return step.with_(kind="click")
+    if (step.kind == "click" and view.app == "Finder" and not view.dialog and element.role in {"row", "cell", "image", "text"}
+            and re.search(r"\.[A-Za-z0-9]{1,5}$", element.label.strip()) and _OPENS.search(request) and not _PICKS.search(request)):
+        return step.with_(kind="double_click")  # in Finder one click only selects a file
+    return step
+
+
 def _carry_on(goal: Goal) -> str:
     """What the owner can do about a task that stopped halfway. The plan and what was noted are kept."""
     done = f"{goal.at} of {len(goal.parts)} parts are done. " if goal.parts else ""
@@ -1225,6 +1242,8 @@ class Engine:
                 element, view = self._resolve(step, snap, fresh)
             else:
                 view = self.backend.glance()
+            if element is not None:
+                step = _clicks(step, element, view, request)
             if from_model and step.kind == "click" and element is not None and element.role in {"button", "menuitem"} and element.label in self._pressed:
                 raise ActionFailed(f"“{element.label}” was already pressed, and pressing it again could undo it or do it twice")
             if step.kind not in OUTSIDE:

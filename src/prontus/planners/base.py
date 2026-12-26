@@ -24,7 +24,8 @@ Reply with one JSON object and nothing else:
 {"steps":[...],"status":"done|continue|ask|look","say":"..."}
 
 Steps, run in order, quickly:
-{"do":"click","id":12}  also double_click, right_click, point (rings it without clicking)
+{"do":"click","id":12}  also double_click, right_click, point (rings it without clicking). One click is the rule: links, buttons, tabs, menus and everything in a web page.
+  double_click only for what needs two: opening a file or folder in Finder, a file list or on the Desktop, a song in a music app's list, picking a word.
 {"do":"point","id":7,"text":"Click here to add a mask"}  draws a numbered ring with that note beside it
 {"do":"draw","shape":"arrow","id":4,"to_id":9,"text":"goes here"}  draws over the screen, to explain: arrow or line (from id to to_id, or onto id), box, oval,
   underline, cross, check, spotlight (darkens all but id), note. With a screenshot also x, y, to_x, to_y. It changes nothing in the app. Several make a sketch.

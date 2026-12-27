@@ -7,6 +7,26 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0b7a77" alt="Apache 2.0"></a>
 </p>
 
+### Windows preview
+
+Use a private folder and Python 3.11 or newer with the Python launcher and Tk. From the cloned repository in PowerShell, run
+`.\install.cmd` once, then double-click `prontus.cmd` for the request window. The installer creates a local virtual
+environment and defaults to offline commands without a model. Settings and history are under `.venv\data` unless you
+set `PRONTUS_HOME`. Back up that folder before replacing the environment.
+
+```powershell
+.\prontus.cmd doctor
+.\prontus.cmd do "open Notepad"
+.\prontus.cmd do --after 3 "type hello"
+```
+
+For the last example, switch to a blank editable field during the delay. Keep the mouse still while a command runs.
+Press Esc twice to stop. Windows supports selected installed apps (listed by doctor), HTTP(S) links, single-line
+typing, common shortcuts and invoking visible UI Automation buttons, links and menu items. Some apps expose only a
+partial control tree. Windows can prevent an app from taking focus, in which case the command stops.
+Voice, screen capture, terminal actions, the menu bar, global shortcuts and Apple integrations remain Mac features.
+The rest of this guide describes macOS.
+
 ![The main window](docs/window.png)
 
 > "open Notes and type buy milk" · "awaaz kam karo" · "youtube pe lofi chalao" · "reply that Friday works" · "is page pe refund ke baare mein kya likha hai"

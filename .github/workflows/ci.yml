@@ -9,6 +9,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --python 3.13 --with pytest pytest -q tests/test_windows.py
+      - run: uv run --python 3.13 python -X utf8 -m prontus test --quick
+        env:
+          PRONTUS_PLANNER: none
   test:
     strategy:
       fail-fast: false

@@ -10,4 +10,8 @@ def make() -> Backend:
         from prontus.backends.mac import MacBackend
 
         return MacBackend()
-    raise SystemExit("Prontus controls macOS for now. On this system you can run: prontus bench, or the tests.")
+    if sys.platform == "win32":
+        from prontus.backends.windows import WindowsBackend
+
+        return WindowsBackend()
+    raise SystemExit("Prontus controls macOS and Windows. On this system you can run: prontus bench, or the tests.")

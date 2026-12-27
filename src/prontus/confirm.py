@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 
 from prontus.app import APP
 from prontus.types import Step
@@ -20,6 +21,11 @@ end run"""
 
 def dialog(reason: str, step: Step, name: str = "Prontus") -> bool:
     question = f"{step.describe()}?\n\nI am asking because {reason}."
+    if sys.platform == "win32":
+        import ctypes
+
+        # MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST. Only IDYES proceeds.
+        return ctypes.windll.user32.MessageBoxW(None, question, name, 0x40134) == 6
     try:
         return subprocess.run(["/usr/bin/osascript", "-e", _SCRIPT, question[:1200], name,
                                str(APP / "Contents/Resources/icon.icns")], capture_output=True,

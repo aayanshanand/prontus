@@ -29,7 +29,7 @@ def _engine(cfg: config.Config, ask, planner: bool = True, show: bool = False):
     machine = Machine.scan(backend.apps(), getattr(backend, "browser", str)(), sorted(models.installed()) if planner else [])
     return Engine(backend, brain, Recall(cfg.home / "learned.db"), confirm=ask, max_rounds=cfg.max_rounds,
                   confirm_all=cfg.confirm_all, few=cfg.few_questions, log_path=cfg.home / "log.jsonl", name=cfg.name, skills=Skills(cfg.home / "skills"),
-                  memory=Memory(cfg.home / "memory.md"), terminal=cfg.terminal and planner, machine=machine,
+                  memory=Memory(cfg.home / "memory.md"), terminal=cfg.terminal and planner and sys.platform != "win32", machine=machine,
                   guide=Guide(cfg.home / "apps"), lessons=Lessons(cfg.home / "lessons.json"),
                   history=History(cfg.home / "history.jsonl", cfg.history and planner), me=Me.load(cfg.home / "me.json"),
                   pace=config.PACE[cfg.pace] if show else 0.0)
@@ -37,6 +37,10 @@ def _engine(cfg: config.Config, ask, planner: bool = True, show: bool = False):
 
 def _watch(engine, cfg) -> None:
     """Let the owner stop a run with the mouse or Esc Esc. Say so if macOS does not allow it."""
+    if sys.platform == "win32":
+        from prontus.backends.windows import watch
+
+        return watch(engine, cfg.pause_on_mouse)
     from prontus.backends.mac import InputWatch
 
     watch = InputWatch(running=lambda: engine.interruptible, on_stop=engine.stop, pause_on_mouse=cfg.pause_on_mouse)
@@ -62,6 +66,13 @@ def do(args, cfg) -> int:
 
 
 def up(args, cfg) -> int:
+    if sys.platform == "win32":
+        from prontus import confirm
+        from prontus.windows_bar import run
+
+        engine = _engine(cfg, partial(confirm.dialog, name=cfg.name))
+        _watch(engine, cfg)
+        return run(engine, cfg.name)
     from prontus import confirm, control, voice
 
     if control.call(cfg.home, {"do": "show"}, 5):  # already running
@@ -609,8 +620,13 @@ def doctor(args, cfg) -> int:
                     line(True, name, f"{sorted(times)[2]:.0f} ms, {size} items in {backend.glance().app}")
                 except Exception as e:
                     line(False, name, f"{type(e).__name__}: {e}")
+    elif sys.platform == "win32":
+        from prontus.backends import make
+
+        backend = make()
+        line(bool(backend.glance().app), "Windows UI Automation", ", ".join(backend.apps()))
     else:
-        line(False, "macOS", "this system is not supported yet")
+        line(False, "Desktop", "this system is not supported yet")
     if cfg.planner != "none":
         from prontus import planners
         from prontus.planners.base import Ask, End
@@ -635,7 +651,9 @@ def doctor(args, cfg) -> int:
                 brain.close()
     from prontus import control, voice
 
-    if status := control.call(cfg.home, {"do": "status"}, 5):
+    if sys.platform == "win32":
+        print("Windows command window: prontus up")
+    elif status := control.call(cfg.home, {"do": "status"}, 5):
         report["app"] = status
         line(bool(status.get("accessibility")), "Prontus.app", "" if status.get("accessibility") else
              "allow Prontus itself under Privacy & Security > Accessibility (Device Control and Data Access on macOS 27)")
@@ -644,7 +662,8 @@ def doctor(args, cfg) -> int:
     log = cfg.home / "app.log"
     report["app_log"] = _ends(log.read_text(errors="replace")) if log.exists() else ""
     report["voice"] = voice.installed(cfg.home, cfg.language)
-    print(f"{'ok  ' if report['voice'] else '-   '} Voice{'' if report['voice'] else ': optional, run prontus voice-setup'}")
+    if sys.platform != "win32":
+        print(f"{'ok  ' if report['voice'] else '-   '} Voice{'' if report['voice'] else ': optional, run prontus voice-setup'}")
     if args.save:
         with open(args.save, "w") as f:
             json.dump(report, f, indent=2)
@@ -660,13 +679,17 @@ def bench(args, cfg) -> int:
 def _ram_gb() -> float:
     if sys.platform == "darwin":
         return int(subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.memsize"])) / 2**30
+    if sys.platform == "win32":
+        import psutil
+
+        return psutil.virtual_memory().total / 2**30
     import os
 
     return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="prontus", description="Talk or type, and your Mac does it.")
+    parser = argparse.ArgumentParser(prog="prontus", description="Control your desktop with everyday requests.")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -757,6 +780,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         cfg = config.Config(planner="none") if args.command in {"bench", "init"} else config.load()
+        if sys.platform == "win32" and args.command in {"app", "show", "stop", "ask", "window", "mic", "picture"}:
+            raise ValueError("This command requires the Mac app. Use prontus up or prontus do on Windows.")
         return args.run(args, cfg)
     except (ValueError, OSError) as e:
         print(f"prontus: {e}", file=sys.stderr)

@@ -29,7 +29,7 @@ def _engine(cfg: config.Config, ask, planner: bool = True, show: bool = False):
     machine = Machine.scan(backend.apps(), getattr(backend, "browser", str)(), sorted(models.installed()) if planner else [])
     return Engine(backend, brain, Recall(cfg.home / "learned.db"), confirm=ask, max_rounds=cfg.max_rounds,
                   confirm_all=cfg.confirm_all, few=cfg.few_questions, log_path=cfg.home / "log.jsonl", name=cfg.name, skills=Skills(cfg.home / "skills"),
-                  memory=Memory(cfg.home / "memory.md"), terminal=cfg.terminal and planner and sys.platform != "win32", machine=machine,
+                  memory=Memory(cfg.home / "memory.md"), terminal=cfg.terminal and planner, machine=machine,
                   guide=Guide(cfg.home / "apps"), lessons=Lessons(cfg.home / "lessons.json"),
                   history=History(cfg.home / "history.jsonl", cfg.history and planner), me=Me.load(cfg.home / "me.json"),
                   pace=config.PACE[cfg.pace] if show else 0.0)
@@ -72,7 +72,7 @@ def up(args, cfg) -> int:
 
         engine = _engine(cfg, partial(confirm.dialog, name=cfg.name))
         _watch(engine, cfg)
-        return run(engine, cfg.name)
+        return run(engine, cfg, hidden=args.hidden)
     from prontus import confirm, control, voice
 
     if control.call(cfg.home, {"do": "show"}, 5):  # already running
@@ -127,13 +127,33 @@ def send(args, cfg) -> int:
     message = {"do": args.command}
     if args.command == "ask":
         message["text"] = " ".join(args.request) or sys.stdin.read(4000)
-    answer = _app(cfg, message)
+    if sys.platform == "win32":
+        from prontus.windows_control import send as notify
+
+        if args.command == "mic":
+            import sounddevice as sd
+
+            print("Default input", sd.query_devices(kind="input")["name"])
+            return 0
+        answer = notify(cfg, message) or {"ok": False, "message": "Start Prontus first with prontus up"}
+    else:
+        answer = _app(cfg, message)
     if answer.get("message"):
         print(answer["message"])
     return 0 if answer.get("ok") else 1
 
 
 def app(args, cfg) -> int:
+    if sys.platform == "win32":
+        from prontus.windows_shell import shortcut
+
+        if args.login:
+            shortcut(startup=True, enable=args.login == "on")
+        else:
+            shortcut()
+            if not args.no_open:
+                subprocess.Popen([str(Path(sys.executable).with_name("pythonw.exe")), "-X", "utf8", "-m", "prontus", "up"])
+        return 0
     from prontus import app as bundle
 
     if args.login:
@@ -662,8 +682,7 @@ def doctor(args, cfg) -> int:
     log = cfg.home / "app.log"
     report["app_log"] = _ends(log.read_text(errors="replace")) if log.exists() else ""
     report["voice"] = voice.installed(cfg.home, cfg.language)
-    if sys.platform != "win32":
-        print(f"{'ok  ' if report['voice'] else '-   '} Voice{'' if report['voice'] else ': optional, run prontus voice-setup'}")
+    print(f"{'ok  ' if report['voice'] else '-   '} Voice{'' if report['voice'] else ': optional, run prontus voice-setup'}")
     if args.save:
         with open(args.save, "w") as f:
             json.dump(report, f, indent=2)
@@ -697,7 +716,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("request", nargs="+")
     p.add_argument("--after", type=float, default=0, help="wait this many seconds, so you can switch window")
     p.set_defaults(run=do)
-    sub.add_parser("up", help="start the floating bar").set_defaults(run=up)
+    p = sub.add_parser("up", help="start the floating bar")
+    p.add_argument("--hidden", action="store_true", help="start in the Windows tray")
+    p.set_defaults(run=up)
     p = sub.add_parser("app", help="build and open Prontus.app")
     p.add_argument("--login", choices=["on", "off"], help="start at login")
     p.add_argument("--no-open", action="store_true")
@@ -780,8 +801,6 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         cfg = config.Config(planner="none") if args.command in {"bench", "init"} else config.load()
-        if sys.platform == "win32" and args.command in {"app", "show", "stop", "ask", "window", "mic", "picture"}:
-            raise ValueError("This command requires the Mac app. Use prontus up or prontus do on Windows.")
         return args.run(args, cfg)
     except (ValueError, OSError) as e:
         print(f"prontus: {e}", file=sys.stderr)

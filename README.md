@@ -7,25 +7,50 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0b7a77" alt="Apache 2.0"></a>
 </p>
 
-### Windows preview
+### Windows desktop preview
 
-Use a private folder and Python 3.11 or newer with the Python launcher and Tk. From the cloned repository in PowerShell, run
-`.\install.cmd` once, then double-click `prontus.cmd` for the request window. The installer creates a local virtual
-environment and defaults to offline commands without a model. Settings and history are under `.venv\data` unless you
-set `PRONTUS_HOME`. Back up that folder before replacing the environment.
+Use 64-bit Python 3.11–3.14 with the Python launcher. Clone into a private folder and run
+`.\install.cmd` in PowerShell. This installs the Qt desktop app, adds **Prontus** to the Start menu
+and downloads the offline English/Hindi recognition model (about 454 MB compressed). The first setup
+uses local commands without an AI planner. Launch from Start or double-click `prontus.cmd`.
+
+| Control | What it does |
+| --- | --- |
+| Ctrl + Alt + Space | Show or hide the window |
+| Ctrl + Alt + M | Listen for one spoken request or cancel it |
+| Enter | Run the typed or transcribed request |
+| Ctrl + Alt + . | Stop a request, microphone session or screen recording |
+| Esc twice | Interrupt the running engine |
+| Tray menu | Show the app, speak, capture, view reminders, configure startup or quit |
+
+Review is on by default. Clear the review checkbox to run a spoken request after a pause.
+The microphone turns off before local decoding finishes. **Screenshot** saves all displays and **Select area**
+opens Windows snipping. **Record** asks first, then records the desktop without audio until stopped or one hour
+has elapsed. Other windows and notifications can appear in full-screen captures. Use **Captures** to find PNGs
+and MP4s. Closing the window leaves Prontus in the tray. Use **Quit Prontus** to exit.
 
 ```powershell
 .\prontus.cmd doctor
+.\prontus.cmd mic
 .\prontus.cmd do "open Notepad"
 .\prontus.cmd do --after 3 "type hello"
+.\prontus.cmd test --quick
+.\.venv\Scripts\python -X utf8 tests\real_windows.py --voice --capture
 ```
 
-For the last example, switch to a blank editable field during the delay. Keep the mouse still while a command runs.
-Press Esc twice to stop. Windows supports selected installed apps (listed by doctor), HTTP(S) links, single-line
-typing, common shortcuts and invoking visible UI Automation buttons, links and menu items. Some apps expose only a
-partial control tree. Windows can prevent an app from taking focus, in which case the command stops.
-Voice, screen capture, terminal actions, the menu bar, global shortcuts and Apple integrations remain Mac features.
-The rest of this guide describes macOS.
+Switch to a blank editable field during the delay. The Windows test script checks the Qt window, tray,
+MP4 encoder with generated video, and command dispatch. The optional flags use local Windows text-to-speech
+as recognition input and take an in-memory image of the test window. The final app launch is intercepted.
+Run it on an unlocked interactive desktop with Prontus closed.
+
+Windows uses UI Automation for selected apps, visible controls, text, shortcuts and pointer actions.
+Some apps expose incomplete controls or prevent foreground activation. Timers, reminders and agenda entries
+are local to Prontus. Leave the tray app running for notifications. Git Bash commands and script requests are
+off by default. Enabled script requests appear for review. Settings, model files, local history and captures
+live under `.venv\data` unless `PRONTUS_HOME` is set. Back up this folder before replacing the environment.
+
+This preview does not include Apple services, external calendar sync, live AI screen sharing, continuous OCR
+history, speaker enrollment, drawing overlays or every Mac system action. The rest of this guide covers macOS.
 
 ![The main window](docs/window.png)
 

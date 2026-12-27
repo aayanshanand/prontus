@@ -6,12 +6,14 @@ import os
 import subprocess
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import psutil
 import uiautomation as ui
 
+from prontus.backends import windows_desktop as desktop
 from prontus.backends.base import ActionFailed
 from prontus.types import Element, Rect, Snapshot, Step
 
@@ -78,6 +80,19 @@ def _element(control, index):
 
 
 def _press(keys):
+    shortcuts = {"cmd+q": (18, 0x73), "cmd+tab": (18, 9), "cmd+shift+t": (17, 16, 84),
+                 "cmd+shift+z": (17, 89), "cmd+[": (18, 37), "cmd+]": (18, 39),
+                 "cmd+r": (17, 82), "cmd+p": (17, 80), "cmd+b": (17, 66), "cmd+i": (17, 73)}
+    if keys.lower() in shortcuts:
+        *modifiers, key = shortcuts[keys.lower()]
+        try:
+            for modifier in modifiers:
+                ui.PressKey(modifier, 0)
+            ui.SendKey(key, 0)
+        finally:
+            for modifier in reversed(modifiers):
+                ui.ReleaseKey(modifier, 0)
+        return
     chord = keys.lower().replace("cmd+", "ctrl+")
     if chord in KEYS:
         ui.SendKey(KEYS[chord])
@@ -92,6 +107,25 @@ def _press(keys):
 
 
 class WindowsBackend:
+    def __init__(self):
+        from prontus import config
+        from prontus.windows_diary import Diary
+
+        self.diary = Diary(config.HOME)
+
+    saved = None
+    moving = False
+
+    def locked(self):
+        import win32service
+
+        try:
+            desk = win32service.OpenInputDesktop(0, False, 0x0001)
+            desk.CloseDesktop()
+            return False
+        except Exception:
+            return True
+
     def interrupted(self):
         return False
 
@@ -152,7 +186,7 @@ class WindowsBackend:
         return None
 
     def screenshot(self, max_width=1280):
-        raise ActionFailed("Screen capture is unavailable on Windows")
+        return desktop.capture(self, max_width)
 
     def perform(self, step: Step, element: Element | None):
         try:
@@ -165,6 +199,20 @@ class WindowsBackend:
     def _act(self, step, element):
         if self.interrupted():
             raise ActionFailed("Stopped")
+        if step.kind in {"remind", "event"}:
+            at = datetime.fromisoformat(step.keys) if step.keys else None
+            if step.kind == "event":
+                if not at or not 0 < step.amount <= 1440:
+                    raise ActionFailed("Choose a start and duration for the event")
+                self.diary.add_event(step.text, at, step.amount)
+            else:
+                self.diary.remind(step.text, at)
+            return
+        if step.kind == "system":
+            return desktop.control(self, step.text)
+        if step.kind == "file":
+            self.saved = desktop.make_file(step.label, step.text)
+            return
         if step.kind == "open":
             before = ui.GetForegroundWindow()
             if package := _package(step.text):
@@ -207,6 +255,55 @@ class WindowsBackend:
         view = self.glance()
         if not hwnd or view.secure_input or not view.focused or hwnd != ui.GetForegroundWindow():
             raise ActionFailed("No accessible, non-password control has focus")
+        if step.kind == "scroll" and step.direction in {"up", "down"}:
+            scroll = ui.WheelUp if step.direction == "up" else ui.WheelDown
+            for _ in range(min(step.amount, 50)):
+                if self.interrupted() or hwnd != ui.GetForegroundWindow():
+                    raise ActionFailed("Scrolling stopped")
+                target = ui.ControlFromPoint(*ui.GetCursorPos())
+                if not target or target.GetTopLevelControl().NativeWindowHandle != hwnd:
+                    raise ActionFailed("Place the pointer over the active window to scroll")
+                scroll(1, waitTime=0)
+            return
+        if step.kind in {"point", "double_click", "right_click", "drag"} or (step.kind == "click" and not element):
+            live = self.refresh(element) if element else None
+            if element and (not live or not live.rect):
+                raise ActionFailed("The target changed")
+            point = live.rect.center if live else (step.x, step.y)
+            if None in point:
+                raise ActionFailed("Select a target first")
+            x, y = map(round, point)
+            for pos in [(x, y), *([tuple(map(round, step.to))] if step.to else [])]:
+                control = ui.ControlFromPoint(*pos)
+                if (not control or control.IsPassword or control.GetTopLevelControl().NativeWindowHandle != hwnd
+                        or hwnd != ui.GetForegroundWindow() or self.interrupted()):
+                    raise ActionFailed("Target is outside the active window")
+            self.moving = True
+            try:
+                if step.kind == "point":
+                    ui.SetCursorPos(x, y)
+                elif step.kind == "drag":
+                    if not step.to:
+                        raise ActionFailed("Missing drag destination")
+                    ui.PressMouse(x, y, 0)
+                    try:
+                        for i in range(1, 21):
+                            if self.interrupted() or hwnd != ui.GetForegroundWindow():
+                                raise ActionFailed("Drag stopped")
+                            ui.SetCursorPos(round(x + (step.to[0] - x) * i / 20), round(y + (step.to[1] - y) * i / 20))
+                            time.sleep(0.01)
+                    finally:
+                        ui.ReleaseMouse()
+                elif step.kind == "right_click":
+                    ui.RightClick(x, y)
+                else:
+                    ui.Click(x, y, 0)
+                    if step.kind == "double_click" and hwnd == ui.GetForegroundWindow() and not self.interrupted():
+                        ui.Click(x, y)
+                time.sleep(0.04)
+            finally:
+                self.moving = False
+            return
         if step.kind == "click" and element:
             live = self.refresh(element)
             if live and live.pressable and live.handle.GetInvokePattern().Invoke():
@@ -238,7 +335,7 @@ def watch(engine, pause_on_mouse):
                 if time.monotonic() - previous < 0.7:
                     engine.stop()
                 previous = time.monotonic()
-            if engine.interruptible and pause_on_mouse and pos != cursor:
+            if engine.interruptible and pause_on_mouse and pos != cursor and not engine.backend.moving:
                 engine.stop()
             down, cursor = pressed, pos
             time.sleep(0.025)

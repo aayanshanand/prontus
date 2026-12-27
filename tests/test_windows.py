@@ -82,3 +82,83 @@ def test_ctrl_shortcut_releases_modifier_on_error(desktop, monkeypatch):
     with pytest.raises(OSError):
         win._press("cmd+c")
     assert events == [17, -17]
+
+@pytest.mark.parametrize("view", [
+    Snapshot("Bitwarden"), Snapshot("Browser", "InPrivate"), Snapshot("Notepad", secure_input=True),
+    Snapshot("Test", elements=[Element(0, "field", "", secure=True)]),
+])
+def test_windows_capture_refuses_sensitive_views(desktop, monkeypatch, view):
+    win, backend = desktop
+    monkeypatch.setattr(backend, "glance", lambda: view)
+    monkeypatch.setattr(win.desktop.ImageGrab, "grab", lambda **kw: pytest.fail("unexpected screenshot"))
+    with pytest.raises(ActionFailed):
+        backend.screenshot()
+    with pytest.raises(ActionFailed):
+        backend.perform(Step("system", text="screenshot"), None)
+
+
+def test_windows_capture_scale_and_focus_change(desktop, monkeypatch):
+    win, backend = desktop
+    screen = win.desktop
+    monkeypatch.setattr(backend, "glance", lambda: Snapshot("Test"))
+    monkeypatch.setattr(screen.USER, "IsIconic", lambda _: False)
+    box = SimpleNamespace(left=-100, top=120)
+    monkeypatch.setattr(win.ui, "GetForegroundControl", lambda: SimpleNamespace(BoundingRectangle=box))
+    monkeypatch.setattr(screen.ImageGrab, "grab", lambda window: screen.Image.new("RGB", (800, 600)))
+    jpeg, scale, origin = backend.screenshot(400)
+    assert jpeg.startswith(b"\xff\xd8") and scale == 2 and origin == (-100, 120)
+    windows = iter([10, 10, 11])
+    monkeypatch.setattr(win.ui, "GetForegroundWindow", lambda: next(windows))
+    with pytest.raises(ActionFailed, match="changed"):
+        backend.screenshot()
+
+
+def test_record_cancel_never_starts_encoder(desktop, monkeypatch):
+    win, backend = desktop
+    monkeypatch.setattr(backend, "glance", lambda: Snapshot("Test"))
+    monkeypatch.setattr(win.desktop.USER, "MessageBoxW", lambda *_: 7)
+    backend.recorder = SimpleNamespace(start=lambda: pytest.fail("unexpected recording"))
+    with pytest.raises(ActionFailed, match="cancelled"):
+        backend.perform(Step("system", text="record on"), None)
+
+
+@pytest.mark.parametrize("name", ["../overwrite.txt", "C:escape.txt", "aux.txt", "data:stream.txt", "start.exe"])
+def test_unsafe_document_names(desktop, name):
+    win, _ = desktop
+    with pytest.raises(ActionFailed):
+        win.desktop.make_file(name, "test")
+
+
+def test_windows_hotkeys():
+    from prontus.windows_shell import hotkey
+
+    assert hotkey("ctrl+alt+m") == (0x4003, ord("M"))
+    assert hotkey("ctrl+alt+.") == (0x4003, 190)
+    with pytest.raises(ValueError):
+        hotkey("shift+m")
+
+
+def test_shell_does_not_inherit_bash_startup_file(tmp_path, monkeypatch):
+    from prontus import shell
+
+    script = tmp_path / "env.sh"
+    script.write_text("echo unexpected")
+    monkeypatch.setenv("BASH_ENV", str(script))
+    assert shell.run("echo hello", lambda: False) == (True, "hello")
+
+
+def test_diary_persists_and_delivers_once(tmp_path):
+    from datetime import datetime, timedelta
+
+    from prontus.windows_diary import Diary
+
+    diary = Diary(tmp_path)
+    now = datetime.now()
+    diary.remind("first", now - timedelta(seconds=1))
+    diary.remind("untimed", None)
+    diary.add_event("meeting", now, 30)
+    reopened = Diary(tmp_path)
+    assert reopened.events(0)[0][2] == "meeting"
+    assert reopened.due() == ["first", "meeting"]
+    assert diary.due() == []
+    assert diary.pending() == ["untimed"]

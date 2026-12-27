@@ -6,13 +6,16 @@ import ipaddress
 import json
 import os
 import re
+import sys
 import tomllib
 import unicodedata
 from dataclasses import dataclass, field, fields, replace  # noqa: F401  replace is used by others
 from pathlib import Path
 from urllib.parse import urlsplit
 
-HOME = Path(os.environ.get("PRONTUS_HOME", "~/.prontus")).expanduser()
+_LOCAL = Path(sys.prefix) / "data"
+_DEFAULT = _LOCAL if sys.platform == "win32" and (_LOCAL / "config.toml").is_file() else "~/.prontus"
+HOME = Path(os.environ.get("PRONTUS_HOME", _DEFAULT)).expanduser()
 
 DEFAULT_KEYS = {"ctrl+alt+space": "show", "ctrl+alt+m": "talk", "ctrl+alt+.": "stop"}
 WORDS = {"show": "show or hide the bar", "talk": "turn the microphone on or off", "stop": "stop what is running"}

@@ -11,6 +11,12 @@ license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
   "rapidfuzz>=3.9",
+  "PySide6-Essentials>=6.8; sys_platform == 'win32'",
+  "pillow>=12.1; sys_platform == 'win32'",
+  "pywin32>=308; sys_platform == 'win32'",
+  "pycaw>=20251023; sys_platform == 'win32'",
+  "screen-brightness-control>=0.24; sys_platform == 'win32'",
+  "imageio-ffmpeg>=0.6; sys_platform == 'win32'",
   "psutil>=6; sys_platform == 'win32'",
   "uiautomation>=2.0.29; sys_platform == 'win32'",
   "pyobjc-framework-Cocoa>=11; sys_platform == 'darwin'",

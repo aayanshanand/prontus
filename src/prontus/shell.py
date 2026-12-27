@@ -20,6 +20,10 @@ NEVER = re.compile(r"(?:^|[;&|(\s])(?:sudo|su|doas)\b")
 def run(command: str, stopped: Callable[[], bool]) -> tuple[bool, str]:
     """No typing into it, no terminal, a time limit, and the whole process group ends on Stop."""
     env = {k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASSWORD", k)}
+    if os.name == "nt":
+        from prontus import windows_terminal
+
+        return windows_terminal.run(command, stopped, env, SECONDS, MOST)
     env["PATH"] = os.pathsep.join([env.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin", str(Path.home() / ".local/bin")])
     shell = "/bin/zsh" if os.path.exists("/bin/zsh") else "/bin/sh"
     proc = subprocess.Popen([shell, "-c", command], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,

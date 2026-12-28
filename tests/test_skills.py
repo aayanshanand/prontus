@@ -80,3 +80,18 @@ def test_connecting_keeps_what_an_app_already_had(tmp_path):
     assert _by_file(path)("/bin/prontus") == "already connected"
     path.write_text("{ // comments\n}")
     assert "left alone" in _by_file(path)("/bin/prontus") and path.read_text().startswith("{ //")
+
+
+def test_windows_builtins_use_notepad_and_keep_user_skills(tmp_path):
+    from prontus.skills import Skills
+
+    book = Skills(tmp_path, windows=True)
+    assert not book.problems
+    assert book.match("go to folder downloads") is None
+    steps = book.match("take a note green tea")
+    assert steps[0].text == "Notepad"
+    assert steps[1].keys == "ctrl+n"
+    assert steps[-1].text == "green tea"
+    (tmp_path / "apple.toml").write_text(
+        'name = "Custom"\n[[command]]\nsay = ["take a note {text}"]\nsteps = [["open", "Paint"]]', encoding="utf-8")
+    assert Skills(tmp_path, windows=True).match("take a note green tea")[0].text == "Paint"

@@ -654,16 +654,22 @@ class Palette(QWidget):
         row.addWidget(deny)
         row.addWidget(allow)
         layout.addLayout(row)
-        dialog.setFixedWidth(560)
+        dialog.setFixedWidth(min(600, self.screen().availableGeometry().width() - 16))
         dialog.adjustSize()
-        area = self.screen().availableGeometry()
-        dialog.move(area.center().x() - 280, area.bottom() - dialog.height() - 122)
+        # Execution hides the palette to leave the target app in front. Restore
+        # it without taking focus while the user reviews this step.
+        was_hidden = not self.isVisible()
+        if was_hidden:
+            self.mode(False, False)
+        self._place_above(dialog)
         self.mark.asking = True
         self.mark.update()
         timer = QTimer(dialog)
         timer.timeout.connect(dialog.reject)
         timer.start(89000)
         result.append(dialog.exec() == QDialog.Accepted)
+        if was_hidden:
+            self.hide()
         self.mark.asking = False
         self.mark.update()
         self.pending = None

@@ -131,7 +131,7 @@ class Window(Assistant, QWidget):
         header.addWidget(logo)
         header.addWidget(self.label(cfg.name, "brand"))
         header.addStretch()
-        self.connection = self.label("Offline" if cfg.offline else "Planner enabled")
+        self.connection = self.label("")
         header.addWidget(self.connection)
         header.addWidget(button("", "options", self.preferences, "plain"))
         header.addWidget(button("", "hide", self.dismiss, "plain"))
@@ -153,6 +153,7 @@ class Window(Assistant, QWidget):
         self.review.setToolTip("When unchecked, the first spoken request runs after a pause.")
         layout.addWidget(self.review)
         self.tools(layout, row)
+        self.destination()
         layout.addWidget(self.label("Screen capture", "section"))
         controls = row()
         self.shot = button(" Screenshot", "camera", lambda: self.execute("take a screenshot"))
@@ -565,6 +566,9 @@ class Window(Assistant, QWidget):
             return
         if self.enrolling:
             self.lesson("Enrollment is in progress.")
+            return
+        if self.source.currentIndex() and not self.live:
+            self.ask_cloud(request)
             return
         if request.lower() in {"draw on screen", "draw on my screen", "freehand drawing", "start drawing", "annotate screen"}:
             self.entry.clear()

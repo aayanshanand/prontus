@@ -86,8 +86,8 @@ class Assistant:
         self.go.setText(" Run" if source == "Commands" else " Ask")
         self.entry.setPlaceholderText("Type a command, like “open Notepad”" if source == "Commands"
                                       else f"Ask {source} • sends this text to {source}")
-        self.connection.setText(("Offline" if self.cfg.offline else "Planner enabled")
-                                if source == "Commands" else source + " • Online")
+        mode = "Built-in commands" if self.cfg.planner == "none" else "Offline" if self.cfg.offline else "Planner enabled"
+        self.connection.setText(mode if source == "Commands" else source + " • Online")
 
     def respond(self, title, text, said=""):
         if not self.isVisible() and not self.quitting:

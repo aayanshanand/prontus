@@ -34,8 +34,8 @@ class WindowsDesk(desk.Desk):
 
     def do_state(self):
         data = super().do_state()
-        data["try"] = ["open Notepad", "open my downloads", "take a screenshot", "volume kam karo",
-                       "set a timer for 10 minutes", "open Calculator"]
+        data["questionProviders"] = ["Gemini", "OpenAI"]
+        data["try"] = ["open Notepad", "open Calculator"]
         data["mac"]["facts"][:0] = [
             {"name": "Windows", "value": platform.version()},
             {"name": "Memory", "value": f"{desk._ram():.0f} GB"},
@@ -61,6 +61,26 @@ class WindowsDesk(desk.Desk):
             return super().do_set(name, value)
         return self.do_settings()
 
+    def _thinker(self):
+        if self._cfg.planner == "none":
+            return "Built-in commands"
+        return super()._thinker()
+
+    def do_question(self, provider, text):
+        """Stage text for review. Only the native Ask button or Enter sends it."""
+        bar = self.bar
+        if provider not in ("OpenAI", "Gemini") or not isinstance(text, str) or len(text) > 4000:
+            raise ValueError("Check the provider and keep the question under 4,000 characters.")
+        if bar.busy or bar.live or bar.listening or bar.loading or bar.enrolling:
+            raise ValueError("Finish the current session before switching to a question.")
+        if bar.entry.text().strip() and text.strip() and bar.entry.text() != text:
+            raise ValueError("Finish or clear the draft in Controls first.")
+        bar.source.setCurrentText(provider)
+        if text.strip():
+            bar.entry.setText(text)
+        self.do_controls()
+        bar.status.setText(f"Review the question. Press Ask to send this text to {provider}.")
+
     def do_controls(self):
         self.bar.dashboard.hide()
         self.bar.reveal()
@@ -80,6 +100,7 @@ class WindowsDesk(desk.Desk):
 
     def do_models(self):
         data = super().do_models()
+        data["commandsOnly"] = self._cfg.planner == "none"
         for row in data["local"]:
             row["fit"] = row["fit"].replace("this Mac", "this PC")
         return data
@@ -102,6 +123,10 @@ def page(name):
                             'On: only on its name and clear commands"), ', "")
     source = source.replace("Shortcuts, Siri and scripts", "local scripts (review before running)")
     source = source.replace("Keychain", "Credential Manager")
+    source = source.replace("Use Apple Mail for email", "Use Outlook for email")
+    source = source.replace("Open Notes", "Open Notepad").replace("and then open Mail", "and then open Calculator")
+    source = source.replace(", and learns each one's menus and shortcuts the first time you open it",
+                            " with built-in launch support")
     source = source.replace("window.webkit?.messageHandlers?.desk?.postMessage(text);", 'window.prompt("desk", text);')
     source = source.replace("@media (prefers-color-scheme:dark)", "@media all")
     source = source.replace("</style>", """

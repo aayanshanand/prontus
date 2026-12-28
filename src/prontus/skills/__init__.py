@@ -100,7 +100,7 @@ def _fill(kind: str, value: str, slots: dict[str, str]) -> Step:
 
 
 class Skills:
-    def __init__(self, folder: Path | None = None, builtin: bool = True):
+    def __init__(self, folder: Path | None = None, builtin: bool = True, *, windows: bool = False):
         self.folder, self.problems = folder, []
         self.all: list[Skill] = []
         if folder and folder.is_dir():
@@ -111,6 +111,10 @@ class Skills:
                     self.problems.append(str(e))  # one broken file must not stop the rest
         if builtin:  # after the owner's own, so theirs win
             for item in sorted(files("prontus.skills").iterdir(), key=lambda p: p.name):
+                if windows and item.name in {"apple.toml", "finder.toml"}:
+                    continue
+                if not windows and item.name == "windows.toml":
+                    continue
                 if item.name.endswith(".toml"):
                     skill = parse(item.read_text(encoding="utf-8"), item.name)
                     skill.builtin = True

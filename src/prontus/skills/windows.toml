@@ -1,0 +1,6 @@
+name = "Notepad"
+about = "Write a note in a new Notepad document"
+
+[[command]]
+say = ["take a note {text}", "make a note saying {text}"]
+steps = [["open", "Notepad"], ["press", "ctrl+n"], ["wait", "0.4"], ["type", "{text}"]]

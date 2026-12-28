@@ -247,7 +247,12 @@ const PAGES = {
       form,
       now ? el("div.now", {id: "now"}, el("span", {}, now), btn("Stop", () => call("stop"))) : null,
       missing.length ? el("div.list.gap", {}, missing.map(need)) : null,
-      el("div.chips", {}, (s.often.length ? s.often : s.try).slice(0, 6).map(t => el("button", {type: "button", onclick: () => go1(t)}, t))),
+      el("div.chips", {}, [
+        ...(s.often.length ? s.often : s.try).slice(0, s.questionProviders ? 2 : 6).map(t =>
+          el("button", {type: "button", onclick: () => go1(t)}, t)),
+        ...(s.questionProviders || []).map(provider =>
+          el("button", {type: "button", onclick: () => run("question", {provider, text: input.value})}, "Review in " + provider))
+      ]),
       s.recent.length ? [el("h2", {}, "Recent"), el("div.list", {}, s.recent.map(past))] : null,
     ];
   }],
@@ -297,6 +302,7 @@ const PAGES = {
       el("h2", {}, "On this Mac: private, free, works offline"),
       el("div.list", {}, s.local.map(m => row(mark(m.used), text(m.tag, `${m.gb ? m.gb + " GB. " : ""}${m.note[0].toUpperCase() + m.note.slice(1)}${m.fit !== "fits" && !m.here ? ". " + m.fit[0].toUpperCase() + m.fit.slice(1) : ""}`),
         meter(m.tag, s.busy) || (m.used ? el("span.tag", {}, "in use") : m.here ? btn("Use", async () => swap(await run("use", {tag: m.tag}), "models")) : m.fit === "not enough free disk space" ? el("span.tag", {}, "no room") : btn("Download", async () => { await run("download", {tag: m.tag}); go("models"); }))))),
+      s.commandsOnly ? el("div.now", {}, "Built-in commands only. Choose a local model above to enable automatic help. For a one-off question, choose a provider on Home and review the text before sending.") : null,
       el("h2", {}, "Help with hard requests"), el("p.soft.small", {}, "It switches by itself: when a request is long, needs writing, went wrong before, or the local model gets stuck."),
       el("div.list", {}, [row(mark(!s.helper), text("Nobody", "Everything stays on this Mac"), s.helper ? btn("Choose", async () => swap(await run("helper", {name: ""}), "models")) : null),
         ...s.helpers.map(h => {
@@ -304,7 +310,7 @@ const PAGES = {
           const choose = async () => swap(await run("helper", {name: h.id, allow: true, key: key.value}), "models");
           return row(mark(s.helper === h.id), text(h.name, `${h.limits[0].toUpperCase() + h.limits.slice(1)}. ${h.privacy[0].toUpperCase() + h.privacy.slice(1)}${h.privacy.endsWith(".") ? "" : "."}`,
             h.key && !h.saved ? el("div.pair", {}, key, btn("Get a key", () => run("link", {name: h.id}), ".quiet")) : null),
-            s.helper === h.id ? el("span.tag", {}, "in use") : h.here ? btn("Allow", choose) : el("span.tag", {}, "not here"));
+            s.helper === h.id ? el("span.tag", {}, s.commandsOnly ? "on standby" : "in use") : h.here ? btn("Allow", choose) : el("span.tag", {}, "not here"));
         })]),
       el("h2", {}, "Free and fast, for everything else"), el("p.soft.small", {}, "These answer in about a second and go first until their free limit is used up. Then it goes on with the next. The text of the front window is sent to them."),
       el("div.list", {}, s.helpers.filter(h => h.key).map(h => {

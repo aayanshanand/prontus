@@ -28,7 +28,7 @@ def _engine(cfg: config.Config, ask, planner: bool = True, show: bool = False):
     backend, brain = backends.make(), planners.make(cfg) if planner else None
     machine = Machine.scan(backend.apps(), getattr(backend, "browser", str)(), sorted(models.installed()) if planner else [])
     return Engine(backend, brain, Recall(cfg.home / "learned.db"), confirm=ask, max_rounds=cfg.max_rounds,
-                  confirm_all=cfg.confirm_all, few=cfg.few_questions, log_path=cfg.home / "log.jsonl", name=cfg.name, skills=Skills(cfg.home / "skills"),
+                  confirm_all=cfg.confirm_all, few=cfg.few_questions, log_path=cfg.home / "log.jsonl", name=cfg.name, skills=Skills(cfg.home / "skills", windows=sys.platform == "win32"),
                   memory=Memory(cfg.home / "memory.md"), terminal=cfg.terminal and planner, machine=machine,
                   guide=Guide(cfg.home / "apps"), lessons=Lessons(cfg.home / "lessons.json"),
                   history=History(cfg.home / "history.jsonl", cfg.history and planner), me=Me.load(cfg.home / "me.json"),
@@ -70,7 +70,7 @@ def up(args, cfg) -> int:
         from prontus import confirm
         from prontus.windows_bar import run
 
-        engine = _engine(cfg, partial(confirm.dialog, name=cfg.name))
+        engine = _engine(cfg, partial(confirm.dialog, name=cfg.name), show=True)
         _watch(engine, cfg)
         return run(engine, cfg, hidden=args.hidden)
     from prontus import confirm, control, voice
@@ -459,7 +459,7 @@ def skills(args, cfg) -> int:
 
     from prontus.skills import Skills
 
-    book = Skills(cfg.home / "skills")
+    book = Skills(cfg.home / "skills", windows=sys.platform == "win32")
     if args.add:
         added = book.add(Path(args.add).expanduser())
         print(f"Added {added.name}. Quit and reopen Prontus to use it. What it can do:")

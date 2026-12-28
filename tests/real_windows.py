@@ -111,6 +111,27 @@ def dashboard_check(app, window):
             dashboard.page().runJavaScript("document.querySelector('main')?.innerText || ''", results.append)
             app.processEvents()
             time.sleep(.05)
+        if page == "home":
+            assert "Review in Gemini" in results[-1] and "Review in OpenAI" in results[-1]
+        if page == "apps":
+            assert "Finder" not in results[-1] and "Apple's own" not in results[-1]
+    from unittest.mock import patch
+
+    assert window.connection.text() == "Built-in commands"
+    question = {"provider": "Gemini", "text": "draw on screen"}
+    with patch.object(window, "ask_cloud") as send:
+        assert "error" in dashboard.desk.call("question", dict(question, provider="unknown"))
+        assert not dashboard.desk.call("question", question)
+        assert window.isVisible() and window.source.currentText() == "Gemini"
+        assert window.entry.text() == question["text"]
+        send.assert_not_called()
+        assert "error" in dashboard.desk.call("question", dict(question, text="different draft"))
+        window.submit()
+        send.assert_called_once_with(question["text"])
+    window.entry.clear()
+    window.source.setCurrentIndex(0)
+    window.hide()
+    dashboard.show()
     lesson = {"say": "start writing", "means": "open Notepad"}
     desk = dashboard.desk
     assert "error" not in desk.call("add_command", lesson)
@@ -149,9 +170,18 @@ def dashboard_check(app, window):
     assert window.floating.target.isVisible()
     window.floating.target.hide()
     done, result = threading.Event(), []
-    QTimer.singleShot(100, window.stop)
+    placement = []
+
+    def check_prompt():
+        bar = window.floating
+        placement.append(bar.isVisible() and bar.pending.width() == bar.width()
+                         and not bar.geometry().intersects(bar.pending.geometry()))
+        window.stop()
+
+    QTimer.singleShot(100, check_prompt)
     window.floating.ask("Generated test", step, done, result)
     assert done.is_set() and result == [False]
+    assert placement == [True] and not window.floating.isVisible()
     with patch.object(window, "talk") as talk:
         window.live = Mock(on=True, view=Mock(app="Sample"), last_frame=1, talking=False)
         window.hands_free = window.listen_next = True

@@ -77,7 +77,11 @@ def test_problems_say_what_to_do(monkeypatch):
 
 
 def test_fit_looks_at_memory_and_disk():
+    import sys
+
     by = {m.tag: m for m in models.LOCAL}
-    assert models.fit(by["qwen3.5:4b-mlx"], 16, 50, False) == "fits"
-    assert "memory" in models.fit(by["qwen3.5:9b-mlx"], 16, 50, False)
-    assert "disk" in models.fit(by["qwen3.5:4b-mlx"], 16, 6, False) and models.fit(by["qwen3.5:4b-mlx"], 16, 6, True) == "fits"
+    default_tag = "qwen3.5:4b" if sys.platform == "win32" else "qwen3.5:4b-mlx"
+    large_tag = "qwen3.5:9b" if sys.platform == "win32" else "qwen3.5:9b-mlx"
+    assert models.fit(by[default_tag], 16, 50, False) == "fits"
+    assert "memory" in models.fit(by[large_tag], 16, 50, False)
+    assert "disk" in models.fit(by[default_tag], 16, 6, False) and models.fit(by[default_tag], 16, 6, True) == "fits"

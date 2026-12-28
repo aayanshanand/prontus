@@ -78,6 +78,12 @@ class WindowsDesk(desk.Desk):
         if which == "mic":
             os.startfile("ms-settings:privacy-microphone")  # noqa: S606
 
+    def do_models(self):
+        data = super().do_models()
+        for row in data["local"]:
+            row["fit"] = row["fit"].replace("this Mac", "this PC")
+        return data
+
     def do_apps(self):
         data = super().do_apps()
         data["connect"] = []
@@ -99,7 +105,10 @@ def page(name):
     source = source.replace("window.webkit?.messageHandlers?.desk?.postMessage(text);", 'window.prompt("desk", text);')
     source = source.replace("@media (prefers-color-scheme:dark)", "@media all")
     source = source.replace("</style>", """
+:root,html,body{color-scheme:dark}
 body.plain{background:#2c3233;color-scheme:dark}main{background:#181c1d}
+select,select.box,option,optgroup{background-color:#262b2c;color:#eef3f2}
+select.box option:checked{background-color:#0e9995;color:#ffffff}
 input::placeholder{color:#91a39f}button:focus-visible{outline:2px solid var(--go)}
 @media(prefers-reduced-motion:no-preference){main>*{animation:arrive .16s ease-out}
 @keyframes arrive{from{opacity:.3;transform:translateY(3px)}}}

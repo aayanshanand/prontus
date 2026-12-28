@@ -29,7 +29,7 @@ class Bar:
 @pytest.fixture
 def window(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "HOME", tmp_path)
-    monkeypatch.setattr(desk.models, "installed", lambda *a: {"qwen3.5:4b-mlx"})
+    monkeypatch.setattr(desk.models, "inventory", lambda *a: {config.recommend(16)})
     monkeypatch.setattr(desk.models, "read_key", lambda name: None)
     return desk.Desk(Bar(tmp_path))
 
@@ -150,3 +150,18 @@ def test_setup_and_the_guide_get_this_mac_and_the_shortcuts(window):
     state = window.call("state", {})
     assert {k["does"] for k in state["keys"]} >= {"show", "talk", "stop"} and isinstance(state["mac"]["facts"], list)
     assert {"mic", "mine"} <= {r["id"] for r in state["ready"]}
+
+
+@pytest.mark.parametrize("inventory, expected", [(None, False), (set(), True), ({"sample"}, True)])
+def test_models_distinguish_offline_from_empty(window, monkeypatch, inventory, expected):
+    calls = []
+
+    def query(endpoint):
+        calls.append(endpoint)
+        return inventory
+
+    monkeypatch.setattr(desk.models, "inventory", query)
+    data = window.call("models", {})
+    assert data["running"] is expected
+    assert len(calls) == 1
+    assert {m["tag"] for m in data["local"] if m["here"]} == (inventory or set())

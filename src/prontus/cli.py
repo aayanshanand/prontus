@@ -183,15 +183,16 @@ def models(args, cfg) -> int:
     from prontus import models as m
 
     here, ram, disk = m.installed(), _ram_gb(), m.free_disk_gb()
-    print(f"This Mac: {ram:.0f} GB memory, {disk:.0f} GB disk free. In use now: {cfg.model_name or cfg.planner}\n")
-    print("On this Mac: free, private, no limits")
+    device = "PC" if sys.platform == "win32" else "Mac"
+    print(f"This {device}: {ram:.0f} GB memory, {disk:.0f} GB disk free. In use now: {cfg.model_name or cfg.planner}\n")
+    print(f"On this {device}: free, private, no limits")
     for x in m.LOCAL:
         state = "downloaded" if x.tag in here else m.fit(x, ram, disk, False)
         print(f"  {x.tag:<18}{x.gb:>4} GB  {state:<32}{x.note}")
-    print("\nIn the cloud: free with limits, and the text on your screen leaves this Mac")
+    print(f"\nIn the cloud: free with limits, and the text on your screen leaves this {device}")
     for x in m.SERVICES.values():
         print(f"  {x.name:<12}{x.limits:<42}{x.privacy}")
-    print("\nSwitch: prontus use qwen3.5:2b-mlx     Compare: prontus compare lfm3:1.7b qwen3.5:4b-mlx")
+    print(f"\nSwitch: prontus use {config.recommend(8)}     Compare: prontus compare lfm3:1.7b {config.recommend(16)}")
     return 0
 
 

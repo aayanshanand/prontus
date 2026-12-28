@@ -142,6 +142,8 @@ class Assistant:
             self.set_option("own_voice", True)
         self.entry.clear()
         self.owner.begin()
+        self.hide()
+        self.floating.mode(False)
         self.lesson("")
 
     def lesson(self, feedback):
@@ -151,11 +153,14 @@ class Assistant:
             self.enrolling = False
             self.source.setEnabled(True)
             self.respond("Voice ID", "Enrollment complete. Spoken requests now require a matching voice.")
+            self.floating.show_lesson(len(whose.SENTENCES))
             return
         n = len(self.owner.lessons)
-        self.respond(f"Voice ID  •  {n + 1} of {len(whose.SENTENCES)}",
-                     (feedback + "\n" if feedback else "") + "Press the microphone, then read aloud\n\n" + whose.SENTENCES[n])
-        self.status.setText("Choose Voice ID again to cancel enrollment.")
+        self.answer_label.setText(f"Voice ID  •  {n + 1} of {len(whose.SENTENCES)}")
+        self.reply.setPlainText((feedback + "\n" if feedback else "") + "Press the microphone, then read aloud\n\n"
+                                + whose.SENTENCES[n])
+        self.floating.show_lesson(n, feedback)
+        self.status.setText(feedback or "Read the next sentence")
 
     def memory(self):
         if self.reader:

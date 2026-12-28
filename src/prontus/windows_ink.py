@@ -200,13 +200,17 @@ class Ink(QWidget):
                 path.addRoundedRect(QRectF(x-5, -y-h-5, w+10, h+10), 8, 8)
                 painter.fillPath(path, QColor(0, 0, 0, 135))
             for line in paths:
-                self.stroke(painter, COLORS[0], 4, [QPointF(a, -b) for a, b in line])
+                pts = [QPointF(a, -b) for a, b in line]
+                self.stroke(painter, "#40ffa62b", 11, pts)
+                self.stroke(painter, COLORS[1], 4, pts)
             if note:
                 width = min(405, painter.fontMetrics().horizontalAdvance(note)+24)
                 rect = QRectF(max(0, min(x, self.width()-width)), max(0, min(-y+14, self.height()-90)), width, 80)
-                painter.fillRect(rect, QColor("#163731"))
+                painter.setBrush(QColor(10, 26, 28, 242))
+                painter.setPen(QPen(QColor(14, 153, 149, 180), 1))
+                painter.drawRoundedRect(rect, 11, 11)
                 painter.setPen(QColor("white"))
-                painter.drawText(rect.adjusted(10, 4, -10, -4), Qt.AlignVCenter | Qt.TextWordWrap, note)
+                painter.drawText(rect.adjusted(12, 6, -12, -6), Qt.AlignVCenter | Qt.TextWordWrap, note)
         for line in self.lines:
             self.stroke(painter, *line)
 

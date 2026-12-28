@@ -106,6 +106,7 @@ class Window(Assistant, QWidget):
         self.engine, self.cfg = engine, cfg
         self.events = queue.Queue()
         self.listener = None
+        self.preparing = False
         self.loading = self.busy = self.listening = self.quitting = False
         self.session = 0
         self.rec = engine.backend.recorder = Recorder()
@@ -184,10 +185,16 @@ class Window(Assistant, QWidget):
         self.ink = Ink()
         engine.backend.annotate = lambda step: self.events.put(("ink", step, self.session))
         self.menu = QMenu(self)
+        self.menu.setAttribute(Qt.WA_TranslucentBackground)
+        self.menu.setWindowFlags(self.menu.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.menu.setStyleSheet("""
-            QMenu {background:#20272d;color:#edf1f1;border:1px solid #495159;padding:5px;font:14px "Segoe UI"}
-            QMenu::item {padding:6px 18px 6px 25px;border-radius:6px}
-            QMenu::item:selected {background:#1a5cba}
+            QMenu {background:#22262b;color:#f1f3f5;border:1px solid #4d545d;border-radius:10px;
+                   padding:5px;font:14px "Segoe UI"}
+            QMenu::item {padding:6px 18px 6px 8px;border-radius:6px;margin:1px 0}
+            QMenu::item:selected {background:#2a64c5;color:#ffffff}
+            QMenu::icon {padding-left:6px}
+            QMenu::indicator {width:0px;height:0px}
+            QMenu::indicator:checked {image:none}
         """)
         self.menu.addAction("Open Prontus…", self.dashboard.open_home)
         self.menu.addAction("Show or hide the bar", self.floating.toggle)
@@ -199,8 +206,13 @@ class Window(Assistant, QWidget):
         login = self.menu.addAction("Start at login")
         speech.setCheckable(True)
         login.setCheckable(True)
-        self.menu.aboutToShow.connect(lambda: speech.setChecked(self.cfg.speak))
-        self.menu.aboutToShow.connect(lambda: login.setChecked(at_login()))
+        def sync_checks():
+            speech.setChecked(self.cfg.speak)
+            login.setChecked(at_login())
+            for act in (speech, login):
+                act.setIcon(symbol("check", "#f1f3f5") if act.isChecked() else QIcon())
+                act.setIconVisibleInMenu(True)
+        self.menu.aboutToShow.connect(sync_checks)
         speech.triggered.connect(lambda on: self.set_option("speak", on))
         login.triggered.connect(lambda on: self.set_option("login", on))
         self.menu.addAction("Quit Prontus", self.quit)
@@ -220,6 +232,14 @@ class Window(Assistant, QWidget):
         self.timer.timeout.connect(self.tick)
         self.timer.start(60)
         self.entry.setFocus()
+        if voice.installed(cfg.home, cfg.language):
+            QTimer.singleShot(1500, self.warm_voice)
+
+    def warm_voice(self):
+        if self.listener or self.preparing or self.quitting:
+            return
+        self.preparing = True
+        threading.Thread(target=self.load_voice, args=(self.cfg,), daemon=True, name="voice-warm").start()
 
     @staticmethod
     def label(text, style="muted"):
@@ -361,6 +381,7 @@ class Window(Assistant, QWidget):
             self.enrolling = False
             self.source.setEnabled(True)
             self.floating.card.hide()
+            self.floating.lesson_card.hide()
         if self.live:
             self.end_live()
         self.session += 1
@@ -368,11 +389,13 @@ class Window(Assistant, QWidget):
         self.silence()
         if self.rec.active:
             self.finish_record()
+        self.floating.mark.stopped = time.monotonic() + 0.9
+        self.floating.mark.update()
         if not self.busy:
             self.state()
 
     def silence(self):
-        self.listening = False
+        self.loading = self.listening = False
         if self.listener and self.listener.listening:
             self.listener.stop()
 
@@ -391,7 +414,8 @@ class Window(Assistant, QWidget):
         if not self.listener:
             self.loading = True
             self.state("Loading voice", "Preparing the offline speech model")
-            threading.Thread(target=self.load_voice, args=(self.session,), daemon=True).start()
+            self.want_voice = self.session
+            self.warm_voice()
             return
         self.session += 1
         self.listening = True
@@ -407,16 +431,18 @@ class Window(Assistant, QWidget):
             self.state()
             self.status.setText("Speech request timed out.")
 
-    def load_voice(self, token):
+    def load_voice(self, cfg):
         try:
-            if not voice.installed(self.cfg.home, self.cfg.language):
+            if not voice.installed(cfg.home, cfg.language):
                 raise ValueError("Run install.cmd to download the offline speech model.")
             from prontus.windows_voice import Dictation
 
-            listener = Dictation(self.cfg, self.engine.backend.apps(), self.events, self.owner)
-            self.events.put(("loaded", listener, token))
+            with ui.UIAutomationInitializerInThread():
+                names = self.engine.backend.apps()
+            listener = Dictation(cfg, names, self.events, self.owner)
+            self.events.put(("prepared", listener, cfg.language))
         except Exception as exc:
-            self.events.put(("error", str(exc), token))
+            self.events.put(("prepared", str(exc), cfg.language))
 
     def tick(self):
         if self.record.objectName() == "recording" and not self.rec.active:
@@ -463,17 +489,23 @@ class Window(Assistant, QWidget):
                     self.respond("Cancelled", "Response discarded.")
             elif kind == "done":
                 self.complete(value)
-            elif kind == "loaded":
+            elif kind == "prepared":
+                self.preparing = False
+                if self.quitting:
+                    continue
+                if token != self.cfg.language:
+                    self.warm_voice()
+                    continue
+                requested = self.loading and self.want_voice == self.session
                 self.loading = False
-                if token == self.session:
+                if not isinstance(value, str):
                     self.listener = value
-                    self.talk()
-                else:
-                    self.state()
+                    if requested:
+                        self.talk()
+                elif requested:
+                    self.state("Voice unavailable", "Check the offline speech model")
+                    self.status.setText(value)
             elif token != self.session:
-                if kind == "error" and self.loading:
-                    self.loading = False
-                    self.state()
                 continue
             elif kind == "error":
                 self.hands_free = self.listen_next = False
@@ -496,6 +528,10 @@ class Window(Assistant, QWidget):
                     continue
                 if kind == "decoding":
                     self.state("Transcribing", "Microphone off • Processing on this PC")
+                    continue
+                if kind == "partial":
+                    self.status.setText(value)
+                    self.floating.hint.setText(value)
                     continue
                 if value:
                     self.status.setText(value)
@@ -597,6 +633,9 @@ class Window(Assistant, QWidget):
         if ok:
             self.floating.mark.result = time.monotonic() + 1.3
             self.floating.speak(message)
+        else:
+            self.floating.mark.stopped = time.monotonic() + 0.9
+        self.floating.say_caption(message, request)
         self.status.setText("Ready" if ok else "Check the reply above.")
         self.record_ui()
         self.state()

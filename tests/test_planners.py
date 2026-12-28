@@ -176,7 +176,8 @@ def test_config_file_and_environment(tmp_path, monkeypatch):
 
 
 def test_model_fits_memory():
-    assert [recommend(g).split(":")[1] for g in (8, 16, 36)] == ["2b-mlx", "4b-mlx", "9b-mlx"]
+    suffix = "" if sys.platform == "win32" else "-mlx"
+    assert [recommend(g) for g in (8, 16, 36)] == [f"qwen3.5:{size}b{suffix}" for size in (2, 4, 9)]
     assert os.path.basename(sys.executable)
 
 

@@ -76,11 +76,14 @@ def download(name: str, target: Path, progress: Callable[[int, int], None] = lam
 
 
 def make_recognizer(home: Path, language: str = "english"):
+    import os
+
     import sherpa_onnx
 
     folder = model_dir(home, language)
+    threads = min(4, max(2, os.cpu_count() or 2))
     return sherpa_onnx.OnlineRecognizer.from_transducer(
-        **{part: str(folder / name) for part, name in FILES.items()}, num_threads=2, sample_rate=RATE,
+        **{part: str(folder / name) for part, name in FILES.items()}, num_threads=threads, sample_rate=RATE,
         feature_dim=80, decoding_method="greedy_search")
 
 

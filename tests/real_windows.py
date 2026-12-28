@@ -124,8 +124,17 @@ def dashboard_check(app, window):
     ink_check(app, window)
     window.floating.mode(True)
     assert window.floating.isVisible() and window.floating.width() == 56
+    window.floating.say_caption("Ready", "Sample")
+    assert window.floating.caption_box.isVisible()
+    assert window.floating.screen().availableGeometry().contains(window.floating.caption_box.geometry())
+    assert not window.floating.geometry().intersects(window.floating.caption_box.geometry())
     window.floating.mode(False)
     assert window.floating.width() == 600
+    window.floating.show_lesson(2)
+    assert window.floating.lesson_card.isVisible()
+    assert window.floating.lesson_rows[1][0].text() == "✓"
+    assert window.floating.lesson_rows[2][0].text() == "●"
+    assert not window.floating.caption_box.isVisible()
     window.floating.answer("Prontus", "Generated response")
     assert window.floating.card.isVisible() and window.floating.reply.toPlainText() == "Generated response"
     window.floating.hide()

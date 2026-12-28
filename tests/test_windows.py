@@ -229,6 +229,7 @@ def test_windows_dashboard_uses_local_resources():
     assert "default-src 'none'" in content and "<script>blocked</script>" not in content
     assert "Tell your PC what to do" in content and 'window.prompt("desk", text)' in content
     assert "Start when you log in" in content and "Keep sharing on" not in content
+    assert "select,select.box,option,optgroup{background-color:#262b2c;color:#eef3f2}" in content
 
 
 @pytest.mark.parametrize("reason, expected", [
@@ -318,3 +319,53 @@ def test_opt_in_outlook_calendar_does_not_invite_or_move_reminders(tmp_path, mon
     diary.remind("On this PC", None)
     assert diary.pending() == ["On this PC"]
     app.CreateItem.assert_called_once_with(1)
+
+
+@pytest.mark.parametrize("verified", [None, True, False])
+def test_streaming_captions_respect_speaker_check(monkeypatch, verified):
+    import queue
+    import threading
+    from contextlib import contextmanager
+    from unittest.mock import Mock
+
+    from prontus import windows_voice as speech
+
+    events = queue.Queue()
+    rec = Mock()
+    rec.is_ready.return_value = False
+    rec.get_result.return_value = "open notepad"
+    monkeypatch.setattr(speech.voice, "make_recognizer", lambda *_: rec)
+
+    class Level:
+        loud = 1
+        whisper = False
+
+        def __call__(self, frame):
+            self.begins = self.voice = bool(frame[0])
+            return frame
+
+    @contextmanager
+    def fake_input(feed):
+        for value in [1] * 16 + [0] * 20:
+            feed([value] * 640)
+        yield
+        during_capture.append(rec.create_stream.called)
+
+    during_capture = []
+    monkeypatch.setattr(speech.voice, "Lift", Level)
+    monkeypatch.setattr(speech, "microphone", fake_input)
+    cfg = SimpleNamespace(home=None, language="english", mic_silence=0.5)
+    owner = SimpleNamespace(busy=False, on=True, has_profile=True, lessons=None,
+                            known=True, mine=lambda *_: verified)
+    listener = speech.Dictation(cfg, [], events, None if verified is None else owner)
+    listener.run(42, threading.Event())
+    kinds = [kind for kind, _, token in events.queue if token == 42]
+    assert during_capture == [verified is None]
+    if verified is False:
+        rec.create_stream.assert_not_called()
+        assert kinds[-1] == "error"
+        assert "partial" not in kinds and "heard" not in kinds
+    else:
+        rec.create_stream.return_value.input_finished.assert_called_once()
+        assert kinds[-1] == "heard"
+        assert (kinds.index("partial") < kinds.index("decoding")) == (verified is None)

@@ -6,6 +6,7 @@ Checked on 24 December 2026. Sizes come from ollama.com. Free limits change ofte
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import statistics
@@ -42,10 +43,10 @@ class Service:
 
 LOCAL = [
     Local("lfm3:1.7b", 1.7, False, "smallest and likely fastest; cannot look at screenshots"),
-    Local("qwen3.5:2b-mlx", 3.1, True, "smaller sibling of the default"),
-    Local("qwen3.5:4b-mlx", 4.0, True, "the default for 16 GB"),
+    Local("qwen3.5:2b" if sys.platform == "win32" else "qwen3.5:2b-mlx", 3.1, True, "smaller sibling of the default"),
+    Local("qwen3.5:4b" if sys.platform == "win32" else "qwen3.5:4b-mlx", 4.0, True, "the default for 16 GB"),
     Local("gemma4:e4b", 9.5, True, "Google's; well liked, but heavy next to other apps"),
-    Local("qwen3.5:9b-mlx", 8.9, True, "smarter, but wants 24 GB"),
+    Local("qwen3.5:9b" if sys.platform == "win32" else "qwen3.5:9b-mlx", 8.9, True, "smarter, but wants 24 GB"),
 ]
 SERVICES = {s.name: s for s in [
     Service("groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "https://console.groq.com/keys",
@@ -141,25 +142,36 @@ def pull(tag: str, say: Callable[[float], None], endpoint: str = "http://127.0.0
 
 # ---- what is here
 
-def installed(endpoint: str = "http://127.0.0.1:11434") -> set[str]:
+def inventory(endpoint: str = "http://127.0.0.1:11434") -> set[str] | None:
+    """None means unavailable. An empty set means Ollama is running with no models."""
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open(f"{endpoint}/api/tags", timeout=3) as res:
-            return {m["name"] for m in json.loads(res.read())["models"]}
-    except (OSError, ValueError, KeyError):
-        return set()
+            return {m["name"] for m in json.load(res)["models"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def installed(endpoint: str = "http://127.0.0.1:11434") -> set[str]:
+    return inventory(endpoint) or set()
 
 
 def fit(model: Local, ram_gb: float, free_gb: float, here: bool) -> str:
+    device = "PC" if sys.platform == "win32" else "Mac"
     if not here and model.gb + 5 > free_gb:
         return "not enough free disk space"
     if model.gb * 1.25 > ram_gb * 0.6:
-        return "too big for this Mac's memory" if model.gb > ram_gb * 0.7 else "tight on this Mac's memory"
+        return f"too big for this {device}'s memory" if model.gb > ram_gb * 0.7 else f"tight on this {device}'s memory"
     return "fits"
 
 
 def free_disk_gb() -> float:
-    return shutil.disk_usage(Path.home()).free / 1e9
+    target = Path(os.environ["OLLAMA_MODELS"]) if os.environ.get("OLLAMA_MODELS") else Path.home()
+    while not target.exists() and target.parent != target:
+        target = target.parent
+    if not target.exists():
+        target = Path.home()
+    return shutil.disk_usage(target).free / 1e9
 
 
 # ---- comparing

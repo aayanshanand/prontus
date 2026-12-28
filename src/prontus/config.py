@@ -34,7 +34,7 @@ name = "{name}"
 #   "none"         only commands that need no model
 planner = "{planner}"
 
-# Leave empty for the planner's default: qwen3.5:4b-mlx, haiku, or claude-haiku-5-5.
+# Leave empty for the planner's default: Qwen 3.5 4B, haiku, or claude-haiku-5-5.
 model = "{model}"
 
 # true: refuse any planner that is not on this Mac, whatever the lines above say.
@@ -146,7 +146,7 @@ class Config:
 
     @property
     def model_name(self) -> str:
-        return self.model or {"ollama": "qwen3.5:4b-mlx", "claude-code": "haiku", "anthropic": "claude-haiku-5-5"}.get(
+        return self.model or {"ollama": recommend(16), "claude-code": "haiku", "anthropic": "claude-haiku-5-5"}.get(
             self.planner, "")
 
     @property
@@ -279,8 +279,6 @@ def load(path: Path | None = None) -> Config:
 
 def recommend(ram_gb: float) -> str:
     """The -mlx builds are the ones Ollama runs on Apple's MLX engine."""
-    if ram_gb >= 24:
-        return "qwen3.5:9b-mlx"
-    if ram_gb >= 14:
-        return "qwen3.5:4b-mlx"
-    return "qwen3.5:2b-mlx"
+    size = 9 if ram_gb >= 24 else 4 if ram_gb >= 14 else 2
+    suffix = "" if sys.platform == "win32" else "-mlx"
+    return f"qwen3.5:{size}b{suffix}"

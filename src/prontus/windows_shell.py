@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LOGO = Path(__file__).with_name("windows.ico")
 USER = ctypes.windll.user32
 PATHS = {
+    "pen": "M4 15L16 3l5 5L9 20l-6 1zM14 5l5 5M4 15l5 5",
     "up": "M8 10v11H3V10h5l5-8q4 0 2 7h5q2 0 1 4l-2 8H8",
     "down": "M8 14V3H3v11h5l5 8q4 0 2-7h5q2 0 1-4l-2-8H8",
     "close": "M6 6l12 12M18 6L6 18",

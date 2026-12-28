@@ -46,11 +46,14 @@ class WindowsDesk(desk.Desk):
         data = super().do_settings()
         data["login"] = at_login()
         data["values"]["watch"] = bool(self.bar.reader)
+        data["values"]["outlook"] = self.bar.engine.backend.diary.outlook
         return data
 
     def do_set(self, name, value):
         if name == "login":
             shortcut(True, value is True)
+        elif name == "outlook":
+            self.bar.engine.backend.diary.outlook = value is True
         elif name == "watch":
             if bool(self.bar.reader) != (value is True):
                 self.bar.memory()
@@ -61,6 +64,12 @@ class WindowsDesk(desk.Desk):
     def do_controls(self):
         self.bar.dashboard.hide()
         self.bar.reveal()
+
+    def do_draw(self):
+        self.bar.draw()
+
+    def do_share(self):
+        self.bar.sharing()
 
     def do_keys(self):
         self.bar.providers()
@@ -98,7 +107,12 @@ input::placeholder{color:#91a39f}button:focus-visible{outline:2px solid var(--go
     source = source.replace('el("h2", {}, "General"),', """
         el("div.pair", {}, btn("Controls",()=>call("controls")),btn("API keys",()=>call("keys")),
           btn("Microphone access",()=>call("permission",{which:"mic"}))),
+        el("div.pair", {}, btn("Draw on screen",()=>call("draw")), btn("Share screen",()=>call("share"))),
         el("h2", {}, "General"),""")
+    source = source.replace('sw("login", "Start when you log in")', """
+        sw("outlook", "Use classic Outlook this session", "Read your default calendar and save new appointments there. "
+            + "Your account may sync them. Local timers and reminders stay on this PC."),
+        sw("login", "Start when you log in")""")
     source = source.replace('s.disk < 10 ?', """
         el("div.pair", {}, btn("API keys",()=>call("keys")),btn("Ask OpenAI or Gemini",()=>call("controls"))),
         s.disk < 10 ?""")

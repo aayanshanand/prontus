@@ -9,6 +9,23 @@ import urllib.request
 from prontus.backends.base import ActionFailed
 
 
+class Unavailable(ActionFailed):
+    """Provider is rate limited or out of credits. Never redirect a prompt silently."""
+
+
+def limit_error(provider, exc):
+    try:
+        error = json.load(exc)["error"]
+        reasons = {error.get("code"), error.get("type")}
+    except (ValueError, KeyError, AttributeError, TypeError, OSError):
+        reasons = set()
+    if reasons & {"credit_balance_exhausted", "insufficient_quota", "billing_hard_limit_reached"}:
+        return Unavailable(f"{provider} API credits or quota exhausted. Check API billing or use a funded key in Settings.")
+    delay = exc.headers.get("Retry-After", "") if exc.headers else ""
+    hint = f"in {delay} seconds" if delay.isdigit() else "later"
+    return Unavailable(f"{provider} rate limit reached. Retry {hint}.")
+
+
 def answer(provider, key, question, jpeg=None):
     if not key:
         raise ActionFailed(f"Add a {provider} key in AI providers.")
@@ -41,12 +58,7 @@ def answer(provider, key, question, jpeg=None):
             text = "\n".join(item["text"] for item in data["candidates"][0]["content"]["parts"] if "text" in item)
     except urllib.error.HTTPError as exc:
         if exc.code == 429:
-            try:
-                reason = json.load(exc)["error"].get("code")
-            except (ValueError, KeyError, AttributeError, TypeError):
-                reason = None
-            if reason == "insufficient_quota":
-                raise ActionFailed(f"{provider} quota exhausted. Check API billing and usage limits.") from None
+            raise limit_error(provider, exc) from None
         raise ActionFailed(f"{provider} returned HTTP {exc.code}. Check the API key, model access and quota.") from None
     except (ValueError, KeyError, IndexError, OSError):
         raise ActionFailed(f"{provider} did not return a usable reply. Check your connection.") from None

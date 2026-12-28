@@ -157,7 +157,8 @@ class Window(Assistant, QWidget):
         self.shot = button(" Screenshot", "camera", lambda: self.execute("take a screenshot"))
         self.area = button(" Select area", "crop", lambda: self.execute("screenshot of an area"))
         self.record = button(" Record", "video", self.toggle_record)
-        for widget in (self.shot, self.area, self.record, button(" Captures", "folder", self.captures)):
+        for widget in (self.shot, self.area, self.record, button(" Draw", "pen", self.draw),
+                       button(" Captures", "folder", self.captures)):
             controls.addWidget(widget, 1)
         self.status = self.label("Ctrl + Alt + M   Speak     ·     Ctrl + Alt + Space   Show or hide     ·     Esc twice   Stop")
         self.status.setWordWrap(True)
@@ -178,6 +179,10 @@ class Window(Assistant, QWidget):
         self.engine.withdraw = lambda: self.events.put(("withdraw", None, self.session))
         self.engine.backend.pause_on_mouse = cfg.pause_on_mouse
         self.return_panel = False
+        from prontus.windows_ink import Ink
+
+        self.ink = Ink()
+        engine.backend.annotate = lambda step: self.events.put(("ink", step, self.session))
         self.menu = QMenu(self)
         self.menu.setStyleSheet("""
             QMenu {background:#20272d;color:#edf1f1;border:1px solid #495159;padding:5px;font:14px "Segoe UI"}
@@ -348,6 +353,7 @@ class Window(Assistant, QWidget):
     def stop(self):
         self.floating.speech.set()
         self.floating.target.hide()
+        self.ink.dismiss()
         if self.floating.pending:
             self.floating.pending.reject()
         if self.enrolling:
@@ -390,8 +396,8 @@ class Window(Assistant, QWidget):
         self.session += 1
         self.listening = True
         self.listener.start(self.session)
-        self.state("Listening", "Say one request, then pause")
-        self.status.setText("Microphone on. Press Cancel to discard this request.")
+        self.state("Opening microphone", "Wait for Listening before speaking")
+        self.status.setText("Preparing microphone…")
         token = self.session
         QTimer.singleShot(120000, lambda: self.timeout(token))
 
@@ -418,7 +424,9 @@ class Window(Assistant, QWidget):
         self.floating.sync()
         while not self.events.empty():
             kind, value, token = self.events.get_nowait()
-            if kind == "target" and token == self.session:
+            if kind == "ink" and token == self.session:
+                self.ink.mark(value)
+            elif kind == "target" and token == self.session and value[0].kind != "draw":
                 self.floating.highlight(*value)
             elif kind == "withdraw":
                 if self.floating.pending:
@@ -441,8 +449,12 @@ class Window(Assistant, QWidget):
                 self.source.setEnabled(True)
                 self.state()
                 if token == self.session:
-                    ok, text, request = value
+                    ok, text, request, fallback = value
                     self.respond(self.source.currentText(), text)
+                    if fallback and self.entry.text() == request:
+                        self.fallback.show()
+                        if not self.isVisible():
+                            self.reveal()
                     if ok:
                         self.floating.speak(text)
                     if ok and self.entry.text() == request:
@@ -467,9 +479,18 @@ class Window(Assistant, QWidget):
                 self.hands_free = self.listen_next = False
                 self.loading = False
                 self.silence()
-                self.state("Voice unavailable", "Check microphone access in Windows Settings")
+                if value.startswith(("No words recognized", "No speech detected")):
+                    self.state("Try again", "Wait for Listening, then say a complete phrase")
+                elif value.startswith("Voice not recognized"):
+                    self.state("Voice not matched", "Try again or type the request")
+                else:
+                    self.state("Voice unavailable", "Check the microphone and offline speech model")
                 self.status.setText(value)
             elif self.listening and token == self.session:
+                if kind == "ready":
+                    self.state("Listening", "Say one request, then pause")
+                    self.status.setText("Microphone on. Press Cancel to discard this request.")
+                    continue
                 if kind == "level":
                     self.pulse.level = value
                     continue
@@ -494,6 +515,14 @@ class Window(Assistant, QWidget):
                     else:
                         self.submit()
 
+    def draw(self):
+        if self.busy or self.enrolling or self.listening or self.loading:
+            return
+        self.dashboard.hide()
+        self.hide()
+        self.floating.mode(True, False)
+        self.ink.begin()
+
     def submit(self):
         request = self.entry.text().strip()
         if not request or self.listening or self.busy or self.loading:
@@ -501,7 +530,13 @@ class Window(Assistant, QWidget):
         if self.enrolling:
             self.lesson("Enrollment is in progress.")
             return
-        if request.lower() in {"share my screen", "share my screen and talk"} and not self.live:
+        if request.lower() in {"draw on screen", "draw on my screen", "freehand drawing", "start drawing", "annotate screen"}:
+            self.entry.clear()
+            self.draw()
+        elif request.lower() in {"share full screen", "share my entire screen", "share all displays"} and not self.live:
+            self.entry.clear()
+            self.sharing(desktop=True)
+        elif request.lower() in {"share my screen", "share my screen and talk"} and not self.live:
             self.entry.clear()
             self.sharing()
         elif self.live and request.lower() in {"stop sharing", "stop screen sharing"}:

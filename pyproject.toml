@@ -11,6 +11,7 @@ license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
   "rapidfuzz>=3.9",
+  "winrt-Windows.Devices.Radios; sys_platform == 'win32'",
   "winrt-Windows.Media.Ocr; sys_platform == 'win32'",
   "winrt-Windows.Graphics.Imaging; sys_platform == 'win32'",
   "winrt-Windows.Storage.Streams; sys_platform == 'win32'",

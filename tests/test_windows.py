@@ -229,3 +229,92 @@ def test_windows_dashboard_uses_local_resources():
     assert "default-src 'none'" in content and "<script>blocked</script>" not in content
     assert "Tell your PC what to do" in content and 'window.prompt("desk", text)' in content
     assert "Start when you log in" in content and "Keep sharing on" not in content
+
+
+@pytest.mark.parametrize("reason, expected", [
+    ({"type": "insufficient_quota", "code": "credit_balance_exhausted"}, "credits"),
+    ({"type": "rate_limit_error"}, "12 seconds"),
+])
+def test_provider_limits_are_distinct(monkeypatch, reason, expected):
+    import io
+    import json
+    import urllib.error
+
+    from prontus import windows_ai
+
+    def reject(request, timeout):
+        error = io.BytesIO(json.dumps({"error": reason}).encode())
+        raise urllib.error.HTTPError(request.full_url, 429, "Unavailable", {"Retry-After": "12"}, error)
+
+    monkeypatch.setattr(windows_ai.urllib.request, "urlopen", reject)
+    with pytest.raises(windows_ai.Unavailable, match=expected):
+        windows_ai.answer("OpenAI", "sample", "hello")
+
+
+def test_desktop_capture_requires_explicit_choice_and_rechecks_before_send(monkeypatch):
+    from PIL import Image
+
+    from prontus import live
+    from prontus import windows_screen as screen
+
+    captured, sent = [], []
+
+    def sample(**options):
+        captured.append(options)
+        return Image.new("RGB", (2560, 1440), "white")
+
+    monkeypatch.setattr(screen.ImageGrab, "grab", sample)
+    monkeypatch.setattr(screen, "current", lambda: (10, 20))
+    monkeypatch.setattr(screen, "desktop_allowed", lambda _: True)
+    monkeypatch.setattr(live.Live, "_send", lambda *args: sent.append(args[1]))
+    with pytest.raises(ValueError):
+        screen.WindowLive("sample", object(), None, lambda *_: None, "test")
+    session = screen.WindowLive("sample", object(), "desktop", lambda *_: None, "test")
+    view = session.picture()
+    assert view.app == "All displays" and view.size == (1280, 720)
+    assert captured == [{"all_screens": True, "include_layered_windows": True}]
+    session._send("video", view.jpeg, "image/jpeg")
+    monkeypatch.setattr(screen, "desktop_allowed", lambda _: False)
+    assert session.picture() is None
+    session._send("video", view.jpeg, "image/jpeg")
+    assert sent == ["video"] and len(captured) == 1
+    session._over.set()
+    assert session.picture() is None
+
+
+@pytest.mark.parametrize("command", ["sleep", "wifi off", "wifi on", "restart", "shut down", "log out"])
+def test_windows_session_actions_cancel_by_default(desktop, monkeypatch, command):
+    win, backend = desktop
+    monkeypatch.setattr(win.desktop, "USER", SimpleNamespace(MessageBoxW=lambda *_: 7))
+    monkeypatch.setattr(win.desktop.subprocess, "run", lambda *_a, **_k: pytest.fail("unexpected power action"))
+    with pytest.raises(ActionFailed, match="Cancelled"):
+        win.desktop.control(backend, command)
+
+
+def test_opt_in_outlook_calendar_does_not_invite_or_move_reminders(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+    from datetime import datetime, timedelta
+    from unittest.mock import Mock
+
+    from prontus import windows_diary as wd
+
+    app = Mock()
+    items = app.GetNamespace.return_value.GetDefaultFolder.return_value.Items
+    when = datetime.now().replace(hour=11, minute=0)
+    items.Restrict.return_value = [
+        SimpleNamespace(Subject="Example", Start=when, End=when + timedelta(minutes=30), AllDayEvent=False)
+    ]
+    monkeypatch.setattr(wd, "outlook", lambda: nullcontext(app))
+    diary = wd.Diary(tmp_path)
+    assert diary.events(0) == []
+    app.GetNamespace.assert_not_called()
+    diary.outlook = True
+    assert diary.events(0)[0][2] == "Example"
+    assert diary.add_event("Practice", when, 30)
+    appointment = app.CreateItem.return_value
+    appointment.Save.assert_called_once()
+    appointment.Send.assert_not_called()
+    assert appointment.Duration == 30
+    diary.remind("On this PC", None)
+    assert diary.pending() == ["On this PC"]
+    app.CreateItem.assert_called_once_with(1)

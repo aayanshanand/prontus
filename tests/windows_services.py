@@ -99,7 +99,7 @@ class LocalSocket:
         self.closed(live.Closed(1000))
 
 
-def streaming(key=None):
+def streaming(key=None, desktop=False):
     image, jpeg = pattern()
     replies, errors = [], []
 
@@ -113,10 +113,16 @@ def streaming(key=None):
         def picture(self):
             return sight.View(jpeg, 1.0, (0, 0), image.size, bytes(5760), "Generated sample")
 
-    target = (-1, -1)
-    with patch.object(windows_screen, "current", return_value=target), patch.object(windows_screen, "resting", return_value=False):
-        session = Synthetic(key or "test", make(), target, tell, config.load().live_model,
-                            connect=live.Socket if key else LocalSocket)
+    if desktop and key:
+        raise ValueError("Desktop test is local only")
+    target = "desktop" if desktop else (-1, -1)
+    factory = windows_screen.WindowLive if desktop else Synthetic
+    with (patch.object(windows_screen, "current", return_value=(-1, -1)),
+          patch.object(windows_screen, "resting", return_value=False),
+          patch.object(windows_screen, "desktop_allowed", return_value=True),
+          patch.object(windows_screen.ImageGrab, "grab", side_effect=lambda **kw: image.copy())):
+        session = factory(key or "test", make(), target, tell, config.load().live_model,
+                          connect=live.Socket if key else LocalSocket)
         try:
             session.start()
             wait(lambda: session.last_frame or errors, 30)
@@ -163,4 +169,5 @@ if __name__ == "__main__":
     else:
         ocr()
         streaming()
+        streaming(desktop=True)
         speaker()

@@ -290,7 +290,8 @@ class Palette(QWidget):
         if h.live:
             if h.hands_free:
                 messages.append("Hands-free")
-            messages.append("Sharing " + h.live.view.app if h.live.view else "Gemini Live · Waiting for window")
+            scope = "All displays" if h.live.target == "desktop" else "Window"
+            messages.append("Sharing " + h.live.view.app if h.live.view else f"Gemini Live · {scope} paused")
         if h.reader:
             messages.append(h.reader.error or "Local OCR")
         if h.rec.active:

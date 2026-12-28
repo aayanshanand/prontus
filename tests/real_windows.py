@@ -25,6 +25,69 @@ def wait(app, condition, timeout=10):
         time.sleep(0.02)
 
 
+def cloud_controls(app, window):
+    from PySide6.QtWidgets import QMessageBox
+
+    from prontus import windows_ai, windows_keys, windows_screen
+
+    with (patch.object(windows_keys, "read", return_value="sample"),
+          patch.object(windows_screen, "available_windows", return_value=[]),
+          patch.object(windows_screen, "WindowLive") as live,
+          patch.object(QMessageBox, "exec", return_value=QMessageBox.No)):
+        window.sharing(desktop=True)
+        live.assert_not_called()
+        assert not window.live
+    with (patch.object(windows_keys, "read", return_value="sample"),
+          patch.object(windows_ai, "answer", side_effect=[windows_ai.Unavailable("No credits"), "Generated answer"]) as ask):
+        window.source.setCurrentText("OpenAI")
+        window.entry.setText("Sample question")
+        window.submit()
+        wait(app, lambda: not window.busy)
+        assert window.fallback.isVisible() and window.entry.text() == "Sample question"
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.No):
+            window.fallback.click()
+            ask.assert_called_once()
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+            window.fallback.click()
+            wait(app, lambda: not window.busy)
+        assert ask.call_args.args == ("Gemini", "sample", "Sample question")
+        assert window.reply.toPlainText() == "Generated answer"
+        window.source.setCurrentIndex(0)
+    print("PASS desktop share cancellation and provider fallback with explicit approval")
+
+
+def ink_check(app, window):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    from prontus.types import Rect, Step
+
+    ink = window.ink
+    window.draw()
+    app.processEvents()
+    QTest.mousePress(ink, Qt.LeftButton, pos=QPoint(120, 200))
+    QTest.mouseMove(ink, QPoint(180, 200))
+    QTest.mouseRelease(ink, Qt.LeftButton, pos=QPoint(240, 200))
+    image = ink.image()
+    factor = image.devicePixelRatio()
+    assert image.pixelColor(round(170*factor), round(200*factor)).alpha()
+    assert not image.pixelColor(2, 2).alpha()
+    ink.undo()
+    assert not ink.lines
+    ink.redo()
+    assert len(ink.lines) == 1
+    QTest.keyClick(ink, Qt.Key_Escape)
+    assert not ink.isVisible()
+    for shape in ("oval", "box", "check", "underline", "note", "spotlight", "arrow"):
+        step = Step("draw", keys=shape, area=Rect(180, 210, 80, 40), beyond=Rect(370, 320, 40, 20), text="Example")
+        window.engine.backend.perform(step, None)
+    window.engine.backend.perform(Step("sketch", text='<svg width="100" height="100"><circle cx="50" cy="50" r="30"/></svg>'), None)
+    wait(app, lambda: len(ink.marks) == 8)
+    assert not ink.image().isNull() and not ink.editing
+    ink.dismiss()
+    print("PASS freehand, transparent export, undo/redo, Escape, diagram and seven annotation types")
+
+
 def dashboard_check(app, window):
     from prontus.memory import Lessons
 
@@ -58,6 +121,7 @@ def dashboard_check(app, window):
     wait(app, lambda: (window.cfg.home / "test.json").is_file() and desk._report, 30)
     assert desk._report["total"] == desk._report["right"] > 0
     dashboard.hide()
+    ink_check(app, window)
     window.floating.mode(True)
     assert window.floating.isVisible() and window.floating.width() == 56
     window.floating.mode(False)
@@ -133,7 +197,9 @@ def listen(app, window, folder):
             pass
 
     with patch.object(windows_voice, "microphone", Input):
+        assert window.mic.isEnabled() and not window.listening and not window.busy
         window.mic.click()
+        assert window.loading or window.listening, "Mic click did not start recognition"
         wait(app, lambda: not window.loading and not window.listening, 90)
         text = window.entry.text().lower()
         assert "open" in text and "notepad" in text.replace(" ", ""), (text, window.status.text())
@@ -206,6 +272,7 @@ def main():
             window.activate_tray(QSystemTrayIcon.Trigger)
             dashboard_check(app, window)
             window.reveal()
+            cloud_controls(app, window)
             assert window.grab().width() >= 690
             print("PASS command window, tray menu, icon and restore")
             if args.capture:

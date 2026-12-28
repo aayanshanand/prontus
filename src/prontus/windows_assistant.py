@@ -38,7 +38,7 @@ class Assistant:
         self.entry.setMaxLength(4000)
         line = row()
         line.addWidget(self.source)
-        self.share = button(" Share window", "screen", self.sharing)
+        self.share = button(" Share screen", "screen", self.sharing)
         self.scan = button(" Screen memory", "scan", self.memory)
         for item in (self.share, self.scan, button(" Voice ID", "speaker", self.voice_id),
                      button(" Keys", "key", self.providers)):
@@ -58,6 +58,11 @@ class Assistant:
         self.find.textEdited.connect(self.search_reply)
         self.find.returnPressed.connect(lambda: self.search_reply(self.find.text(), True))
         info.addWidget(self.find)
+        self.fallback = button(" Ask Gemini instead", "spark", self.try_gemini)
+        self.fallback.hide()
+        self.entry.textChanged.connect(self.fallback.hide)
+        self.source.currentIndexChanged.connect(self.fallback.hide)
+        info.addWidget(self.fallback)
         self.history = button(" Recent text", "scan", self.recent, "plain")
         info.addWidget(self.history)
         self.reply = QPlainTextEdit()
@@ -189,7 +194,7 @@ class Assistant:
             if not self.live.on:
                 notices.append("Gemini Live • Connecting")
             elif not self.live.view:
-                notices.append("Gemini Live • Paused until the selected window is in front")
+                notices.append("Gemini Live • Capture paused")
             else:
                 notices.append("Sharing with Gemini • " + self.live.view.app)
         if self.reader:
@@ -202,7 +207,7 @@ class Assistant:
         if self.live:
             self.tray.setIcon(symbol("screen", "#f09822"))
 
-    def sharing(self):
+    def sharing(self, desktop=False):
         if self.live:
             self.end_live()
             return
@@ -215,19 +220,23 @@ class Assistant:
             if not key:
                 return
         choices = windows_screen.available_windows()
-        if not choices:
-            self.status.setText("Open the application to share first.")
-            return
+        choices.append(("Entire desktop • all displays", "desktop"))
         labels = [f"{i+1}   {name[:95]}" for i, (name, _) in enumerate(choices)]
-        picked, ok = QInputDialog.getItem(self, "Gemini Live", "Select a window to share", labels, 0, False)
-        if not ok:
-            return
-        target = choices[labels.index(picked)][1]
+        if desktop:
+            target = "desktop"
+        else:
+            picked, ok = QInputDialog.getItem(self, "Gemini Live", "Choose what to share", labels, 0, False)
+            if not ok:
+                return
+            target = choices[labels.index(picked)][1]
+        whole = target == "desktop"
         prompt = QMessageBox(self)
         prompt.setWindowTitle("Start sharing with Google?")
-        prompt.setText("Send images of the selected window to Gemini while it is in front? "
-                       "All tabs and private content in that window may be visible. Your questions go to Google. "
-                       "Audio is transcribed locally. API charges may apply.")
+        scope = ("Send the entire desktop on ALL displays to Gemini until stopped? Other apps, notifications, "
+                 "private information and annotations may be visible, even when switching windows."
+                 if whole else "Send the selected window to Gemini while it is in front? All tabs and private "
+                 "content in that window may be visible.")
+        prompt.setText(scope + " Your questions go to Google. Audio is transcribed locally. API charges may apply.")
         auto = QCheckBox("Hands-free conversation • listen and send transcripts without review until stopped")
         prompt.setCheckBox(auto)
         prompt.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
@@ -249,7 +258,8 @@ class Assistant:
         self.live_audio()
         self.live.start()
         self.indicators()
-        self.respond("Gemini Live", "Bring the selected window to the front, then return here to ask about it.")
+        self.respond("Gemini Live", "Connecting to share all displays. Use Stop to end the session." if whole else
+                     "Bring the selected window to the front, then return here to ask about it.")
         try:
             win32gui.SetForegroundWindow(target[0])
         except win32gui.error:
@@ -273,7 +283,7 @@ class Assistant:
         self.live_id += 1
         if session:
             session.stop()
-        self.share.setText(" Share window")
+        self.share.setText(" Share screen")
         self.source.setEnabled(True)
         self.source.setCurrentIndex(0)
         self.record_ui()
@@ -290,7 +300,17 @@ class Assistant:
         elif kind == "on":
             self.status.setText("Connected. Ctrl + Alt + . stops sharing.")
 
+    def try_gemini(self):
+        if self.busy or self.live or self.listening or not self.entry.text().strip():
+            return
+        if QMessageBox.question(self, "Send to Gemini?",
+                                "Send this question to Google instead of OpenAI? API charges may apply.",
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
+            self.source.setCurrentText("Gemini")
+            self.submit()
+
     def ask_cloud(self, request):
+        self.fallback.hide()
         if self.live:
             try:
                 self.live.send_question(request)
@@ -315,9 +335,11 @@ class Assistant:
         def work():
             try:
                 answer = windows_ai.answer(provider, key, request)
-                result = True, answer, request
+                result = True, answer, request, False
+            except windows_ai.Unavailable as exc:
+                result = False, str(exc), request, provider == "OpenAI"
             except Exception as exc:
-                result = False, str(exc), request
+                result = False, str(exc), request, False
             self.events.put(("answer", result, token))
 
         threading.Thread(target=work, daemon=True).start()

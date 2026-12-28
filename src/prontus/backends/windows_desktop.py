@@ -113,11 +113,44 @@ def _volume(command):
         volume.SetMasterVolumeLevelScalar(int(command.split()[1]) / 100, None)
 
 
+async def wifi(on):
+    from winrt.windows.devices.radios import Radio, RadioAccessStatus, RadioKind, RadioState
+
+    radios = [r for r in await Radio.get_radios_async() if r.kind == RadioKind.WI_FI]
+    if not radios:
+        raise ActionFailed("No Wi-Fi radio available")
+    target = RadioState.ON if on else RadioState.OFF
+    for radio in radios:
+        if radio.state != target and await radio.set_state_async(target) != RadioAccessStatus.ALLOWED:
+            raise ActionFailed("Windows denied radio access. Change Wi-Fi in Windows Settings.")
+
+
+def session_action(backend, command):
+    # Always confirm these locally, even when invoked outside the normal planner.
+    label = system.describe(command).replace("the Mac", "this PC")
+    if USER.MessageBoxW(None, f"{label} now?", "Prontus", 0x40134) != 6 or backend.interrupted():
+        raise ActionFailed("Cancelled")
+    if command == "sleep":
+        if not ctypes.windll.powrprof.SetSuspendState(False, False, False):
+            raise ActionFailed("Windows could not enter sleep")
+    elif command.startswith("wifi "):
+        import asyncio
+
+        asyncio.run(wifi(command == "wifi on"))
+    else:
+        # No force flag. Applications with unsaved work can block sign-out.
+        args = {"restart": ["/r", "/t", "0"], "shut down": ["/s", "/t", "0"], "log out": ["/l"]}
+        program = Path(os.environ["SYSTEMROOT"]) / "System32" / "shutdown.exe"
+        subprocess.run([str(program), *args[command]], check=True, creationflags=subprocess.CREATE_NO_WINDOW)
+
+
 def control(backend, command):
     if not system.check(command):
         raise ActionFailed("Unknown system action")
     kind, _, value = command.partition(" ")
-    if command == "screenshot":
+    if command in system.SERIOUS | {"sleep", "wifi on", "wifi off"}:
+        session_action(backend, command)
+    elif command == "screenshot":
         _check(backend.glance())
         hwnd = ui.GetForegroundWindow()
         image = ImageGrab.grab(all_screens=True)

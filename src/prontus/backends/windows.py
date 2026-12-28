@@ -199,6 +199,15 @@ class WindowsBackend:
     def _act(self, step, element):
         if self.interrupted():
             raise ActionFailed("Stopped")
+        if step.kind in {"draw", "sketch"}:
+            if not getattr(self, "annotate", None):
+                raise ActionFailed("Open the Prontus desktop app for drawing")
+            if step.kind == "sketch":
+                from prontus import artist
+
+                artist.read(step.text)
+            self.annotate(step)
+            return
         if step.kind in {"remind", "event"}:
             at = datetime.fromisoformat(step.keys) if step.keys else None
             if step.kind == "event":

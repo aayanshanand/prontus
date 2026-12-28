@@ -1,4 +1,4 @@
-"""Opt-in Windows OCR and a read-only, single-window Gemini Live session."""
+"""Opt-in Windows OCR and a read-only, window or desktop Gemini Live session."""
 from __future__ import annotations
 
 import asyncio
@@ -11,7 +11,7 @@ import uiautomation as ui
 import win32api
 import win32gui
 import win32process
-from PIL import Image
+from PIL import Image, ImageGrab
 
 from prontus import live, sight, witness
 from prontus.backends.base import ActionFailed
@@ -133,9 +133,42 @@ class Reader(witness.Witness):
             self.clear()
 
 
+def desktop_allowed(backend):
+    if resting(backend):
+        return False
+    with ui.UIAutomationInitializerInThread():
+        view = backend.glance()
+        if not view.app or "AI providers" in view.title or witness._PRIVATE.search(view.title):
+            return False
+        try:
+            _check(view)
+        except ActionFailed:
+            return False
+    return True
+
+
+def desktop_frame(backend):
+    """Capture the entire virtual desktop only for an explicitly selected desktop session."""
+    identity = current()
+    if not identity[0] or not desktop_allowed(backend):
+        return None
+    origin = (win32api.GetSystemMetrics(76), win32api.GetSystemMetrics(77))
+    image = ImageGrab.grab(all_screens=True, include_layered_windows=True)
+    if identity != current() or not desktop_allowed(backend):
+        return None
+    width = image.width
+    image.thumbnail((sight.WIDEST, sight.WIDEST), Image.Resampling.LANCZOS)
+    grid = image.convert("L").resize((sight.WIDE, sight.HIGH)).tobytes()
+    buffer = io.BytesIO()
+    image.convert("RGB").save(buffer, "JPEG", quality=85)
+    return sight.View(buffer.getvalue(), width / image.width, origin, image.size, grid, "All displays")
+
+
 class WindowLive(live.Live):
-    """Stream just the selected foreground window. No remote tool calls or raw microphone audio."""
+    """Stream one foreground window or an explicitly selected desktop. No remote tool calls or raw microphone audio."""
     def __init__(self, key, backend, target, tell, model, **options):
+        if target != "desktop" and not (isinstance(target, tuple) and len(target) == 2):
+            raise ValueError("Choose a window or all displays")
         self.target = target
         self.backend = backend
         self.last_frame = 0.0
@@ -156,13 +189,22 @@ class WindowLive(live.Live):
     def picture(self):
         if self._over.is_set():
             return None
+        if self.target == "desktop":
+            return desktop_frame(self.backend)
         result = frame(self.backend, self.target)
         if result and not self._over.is_set():
             return result[0]
         return None
 
     def _send(self, kind, data, mime):
-        if kind != "video" or self._over.is_set() or current() != self.target or resting(self.backend):
+        if kind != "video" or self._over.is_set():
+            return
+        if self.target == "desktop":
+            if not desktop_allowed(self.backend):
+                return
+        elif current() != self.target or resting(self.backend):
+            return
+        if self._over.is_set():
             return
         super()._send(kind, data, mime)
         self.last_frame = time.monotonic()
@@ -192,5 +234,5 @@ class WindowLive(live.Live):
 
     def send_question(self, text):
         if not self.on or not self.last_frame:
-            raise ActionFailed("Bring the selected window to the front until its first frame is shared.")
+            raise ActionFailed("Wait for the first shared frame. Check the sharing indicator.")
         self.write(text)

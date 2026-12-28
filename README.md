@@ -30,16 +30,29 @@ practice tests and their report. These features use local lessons and saved plan
 Open **Settings → Controls** for captures, voice ID, screen memory, and the Commands / OpenAI / Gemini
 selector. **Settings → API keys** saves credentials in Windows Credential Manager. Explicit cloud questions
 send the text you enter, even with the default offline command planner. Check model access, rate limits and
-billing with your provider. Speak replies uses Windows speech or Gemini Live audio during a call.
+billing with your provider. When OpenAI returns 429, Prontus distinguishes billing problems from temporary rate
+limits. **Ask Gemini instead** requires confirmation before sending the question to another provider.
+Speak replies uses Windows speech or Gemini Live audio during a call.
 
 - **Know your voice** asks for eight readings and downloads the speaker model on first use. It keeps a local voice
   profile. Matching can make mistakes. The voice profile is not an authentication mechanism.
 - **Keep an eye on the screen** starts Windows OCR for the active window. Text stays in memory for up to
   ten minutes. Stop clears the buffer. OCR requires an installed Windows OCR language.
-- **Share my screen and talk** prompts for one window and confirmation. Gemini receives images while the
-  selected window is in front, including any visible private content. It can answer about the last shared image.
+- **Share my screen and talk** prompts for a window or **Entire desktop** and requires confirmation.
+  A selected window is shared only while in front. Entire desktop shares every connected display across
+  app switches, including visible private content, notifications and annotations. Treat all visible content as
+  shared. Capture pauses for detected sensitive foreground views and stops on lock. Gemini can answer about
+  the last shared image.
   The optional hands-free checkbox lets the microphone resume after replies and sends recognized transcripts
   without review. Audio recognition runs locally. The Stop badge ends sharing. Live cannot issue desktop actions.
+
+Use **Settings → Draw on screen** or say “draw on my screen” for freehand ink. Drag to draw, use
+Ctrl+Z/Y for undo and redo, Ctrl+S to save transparent PNG ink only and Esc to dismiss. Planner annotations
+are temporary overlays. Sketch steps preview validated vector shapes on the display.
+
+Enable **Use classic Outlook this session** to include your default calendar and save new appointments
+there. This requires a configured classic Outlook profile. It does not send meeting invitations. Timers and
+reminders stay local. Wi-Fi, sleep, restart, shutdown and sign-out request confirmation.
 
 Review is on by default. Clear the review checkbox to run a spoken request after a pause.
 The microphone turns off before local decoding finishes. **Screenshot** saves all displays and **Select area**
@@ -71,8 +84,10 @@ live under `.venv\data` unless `PRONTUS_HOME` is set. Back up this folder before
 The service checks require the local speaker model. For an optional billable test of a generated image with
 both providers, use the same service script with `--cloud`. No desktop or microphone data is used in this test.
 
-Windows uses a selected foreground window for Live and OCR. Apple services, external calendar sync, full-display
-Live, freehand drawing and some Mac system actions are unavailable. The rest of this guide covers macOS.
+Run `.\.venv\Scripts\python -X utf8 tests\windows_microphone.py` to check a physical microphone with local
+speech recognition. This check never dispatches the spoken command.
+
+Apple services and direct drawing into third-party editors remain platform differences. The rest of this guide covers macOS.
 
 ![The main window](docs/window.png)
 

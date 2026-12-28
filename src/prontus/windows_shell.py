@@ -15,6 +15,17 @@ ROOT = Path(__file__).resolve().parents[2]
 LOGO = Path(__file__).with_name("windows.ico")
 USER = ctypes.windll.user32
 PATHS = {
+    "up": "M8 10v11H3V10h5l5-8q4 0 2 7h5q2 0 1 4l-2 8H8",
+    "down": "M8 14V3H3v11h5l5 8q4 0 2-7h5q2 0 1-4l-2-8H8",
+    "close": "M6 6l12 12M18 6L6 18",
+    "search": "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
+    "scan": "M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M8 8h8m-4 0v8m-2 0h4",
+    "screen": "M2 4h20v13H2Z M8 21h8m-4-4v4M8 11l4-4 4 4m-4-4v7",
+    "speaker": "M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4",
+    "copy": "M8 8h13v13H8Z M15 5V3H3v12h2",
+    "key": "M12 12a5 5 0 1 1 1 1l-8 8H2v-4Z M17 7h.1",
+    "spark": "M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2ZM19 2v4m-2-2h4",
+
     "mic": "M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0Z M5 10v2a7 7 0 0 0 14 0v-2 M12 19v3 M9 22h6",
     "camera": "M3 6h4l2-3h6l2 3h4v14H3Z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
     "video": "M3 6h12v12H3Z M15 10l6-4v12l-6-4",
@@ -28,7 +39,7 @@ PATHS = {
 }
 
 
-def symbol(key, color="#195951"):
+def symbol(key, color="#56d9c2"):
     from PySide6.QtGui import QPainter
 
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{PATHS[key]}" '
@@ -41,7 +52,7 @@ def symbol(key, color="#195951"):
 
 
 def button(text, key, action, style=""):
-    widget = QPushButton(symbol(key, "#ffffff" if style == "primary" else "#195951"), text)
+    widget = QPushButton(symbol(key, "#03231f" if style == "primary" else "#56d9c2"), text)
     widget.setObjectName(style)
     widget.setCursor(Qt.PointingHandCursor)
     widget.setAccessibleName(text.strip() or key)

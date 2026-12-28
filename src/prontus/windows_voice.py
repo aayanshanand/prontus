@@ -29,7 +29,8 @@ def microphone(callback):
 
 
 class Dictation:
-    def __init__(self, cfg, names, events):
+    def __init__(self, cfg, names, events, owner=None):
+        self.owner = owner
         self.cfg, self.names, self.events = cfg, names, events
         self.rec = voice.make_recognizer(cfg.home, cfg.language)
         self.cancel = threading.Event()
@@ -88,6 +89,18 @@ class Dictation:
                 if not pieces:
                     raise ValueError("No speech detected. Check the default input device.")
                 post("decoding", "")
+                if self.owner and (self.owner.busy or self.owner.on and self.owner.has_profile):
+                    import numpy as np
+
+                    sound = np.concatenate(pieces)
+                    seconds = max(0, len(sound) / voice.RATE - pause - 0.3)
+                    if self.owner.lessons is not None:
+                        self.owner.fetch()
+                        if not cancel.is_set():
+                            post("lesson", self.owner.lesson(sound, seconds))
+                        return
+                    if not self.owner.known or self.owner.mine(sound, seconds, level.whisper) is not True:
+                        raise ValueError("Voice not recognized. Try again or type your request.")
                 stream = self.rec.create_stream()
                 if self.cfg.language != "english":
                     stream.set_option("language", voice.CODES[self.cfg.language])

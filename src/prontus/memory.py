@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 from pathlib import Path
 
 from rapidfuzz import fuzz
+
+from prontus.private import writer
 
 LIMIT = 200
 _ADD = re.compile(r"(?:please )?(?:remember|note for later)(?: that)?[: ]+(?!to )(.+)|(?:ye |yeh )?yaad rakh(?:na|o|iye|iyo)?(?: ki)? (.+)|"
@@ -35,7 +36,7 @@ class Memory:
         if not self.path:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with os.fdopen(os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        with writer(self.path, "w") as f:
             f.write("# What Prontus remembers. Edit or delete any line.\n" + "".join(f"- {x}\n" for x in self.facts))
 
     def command(self, request: str) -> str | None:
@@ -120,7 +121,7 @@ class Lessons:
     def _save(self) -> None:
         if self.path:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            with os.fdopen(os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+            with writer(self.path, "w") as f:
                 json.dump({"taught": self.taught, "fixed": self.fixed, "wrong": self.wrong}, f, ensure_ascii=False, indent=1)
 
     def teach(self, said: str, means: str) -> str:

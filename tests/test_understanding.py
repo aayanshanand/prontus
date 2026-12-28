@@ -52,7 +52,7 @@ def test_hindi_requests_about_now_are_not_replayed():
     assert not Recall.replayable("यह खोलो", [Step("open", text="Mail")])
 
 
-def test_memory_keeps_only_what_it_is_told(tmp_path):
+def test_memory_keeps_only_what_it_is_told(tmp_path, private_file):
     path = tmp_path / "memory.md"
     m = Memory(path)
     assert "remember" in m.command("Remember that my manager is Priya Shah.")
@@ -60,7 +60,8 @@ def test_memory_keeps_only_what_it_is_told(tmp_path):
     assert "password manager" in m.command("remember my bank password is hunter2")
     assert m.command("remember to call mum") is None and m.command("open notes") is None
     again = Memory(path)
-    assert again.facts == ["my manager is Priya Shah", "meri gaadi basement mein hai"] and path.stat().st_mode & 0o777 == 0o600
+    assert again.facts == ["my manager is Priya Shah", "meri gaadi basement mein hai"]
+    private_file(path)
     assert "Priya" in again.command("what do you remember")
     assert "Forgotten" in again.command("forget my manager") and len(Memory(path).facts) == 1
 

@@ -11,6 +11,13 @@ license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
   "rapidfuzz>=3.9",
+  "winrt-Windows.Media.Ocr; sys_platform == 'win32'",
+  "winrt-Windows.Graphics.Imaging; sys_platform == 'win32'",
+  "winrt-Windows.Storage.Streams; sys_platform == 'win32'",
+  "winrt-Windows.Globalization; sys_platform == 'win32'",
+  "winrt-Windows.Foundation; sys_platform == 'win32'",
+  "winrt-Windows.Foundation.Collections; sys_platform == 'win32'",
+  "PySide6-WebEngine>=6.12.1.140; sys_platform == 'win32'",
   "PySide6-Essentials>=6.8; sys_platform == 'win32'",
   "pillow>=12.1; sys_platform == 'win32'",
   "pywin32>=308; sys_platform == 'win32'",

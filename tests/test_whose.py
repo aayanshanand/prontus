@@ -1,6 +1,5 @@
 """Only the owner's voice, and nobody at all while the Mac is locked."""
 
-import stat
 
 import numpy as np
 import pytest
@@ -37,12 +36,13 @@ def whose(tmp_path):
     return w
 
 
-def test_knows_the_owner_and_nobody_else(whose, tmp_path):
+def test_knows_the_owner_and_nobody_else(whose, tmp_path, private_file):
     assert whose.known and whose.lessons is None
     assert all(whose.mine(said(1), s) for s in (0.5, 1.0, 1.5, 3)) and not any(whose.mine(said(-1), s) for s in (0.5, 1.0, 1.5, 3))
     assert whose.mine(said(1), 0.1) is None  # too short to say anything about
     again = Whose(tmp_path, embed)
-    assert again.known and again.mine(said(1), 2) and stat.S_IMODE((tmp_path / "voice.json").stat().st_mode) == 0o600
+    assert again.known and again.mine(said(1), 2)
+    private_file(tmp_path / "voice.json")
     again.on = False
     assert again.mine(said(-1), 2) is None
 

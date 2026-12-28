@@ -6,7 +6,6 @@ Calendar and Reminders are asked through macOS, which shows its own permission q
 from __future__ import annotations
 
 import json
-import os
 import re
 import threading
 import time
@@ -15,6 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from prontus.hindi import is_hindi
+from prontus.private import writer
 
 _DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 _HINDI_DAYS = {"somvar": 0, "mangalvar": 1, "budhvar": 2, "guruvar": 3, "shukravar": 4, "shanivar": 5, "ravivar": 6, "itvar": 6}
@@ -43,7 +43,7 @@ class Me:
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        with writer(path, "w") as f:
             json.dump(asdict(self), f, ensure_ascii=False, indent=1)
 
     def lines(self) -> list[str]:

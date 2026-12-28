@@ -326,6 +326,8 @@ class WindowsBackend:
 
 
 def watch(engine, pause_on_mouse):
+    engine.backend.pause_on_mouse = pause_on_mouse
+
     def poll():
         previous, down, cursor = 0.0, False, ui.GetCursorPos()
         while True:
@@ -335,7 +337,7 @@ def watch(engine, pause_on_mouse):
                 if time.monotonic() - previous < 0.7:
                     engine.stop()
                 previous = time.monotonic()
-            if engine.interruptible and pause_on_mouse and pos != cursor and not engine.backend.moving:
+            if engine.interruptible and engine.backend.pause_on_mouse and pos != cursor and not engine.backend.moving:
                 engine.stop()
             down, cursor = pressed, pos
             time.sleep(0.025)

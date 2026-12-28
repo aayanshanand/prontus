@@ -13,8 +13,8 @@ def name(cfg):
 
 
 def send(cfg, message):
-    app = QCoreApplication.instance() or QCoreApplication([])
-    socket = QLocalSocket(app)
+    _app = QCoreApplication.instance() or QCoreApplication([])
+    socket = QLocalSocket()
     socket.connectToServer(name(cfg))
     if not socket.waitForConnected(500):
         return None
@@ -41,8 +41,13 @@ def serve(window):
         try:
             data = json.loads(bytes(socket.readLine()))
             command = data.get("do")
+            if not isinstance(command, str) or len(command) > 64:
+                raise ValueError("Invalid command")
             if command in ("window", "show"):
-                window.reveal()
+                if hasattr(window, "dashboard"):
+                    window.dashboard.open_home()
+                else:
+                    window.reveal()
             elif command == "stop":
                 window.stop()
             elif command == "picture":

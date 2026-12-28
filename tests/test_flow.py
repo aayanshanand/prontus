@@ -100,12 +100,12 @@ def test_waiting_ends_with_stop():
     assert out[0].message == "Stopped."
 
 
-def test_an_unfinished_goal_outlives_a_restart(tmp_path):
+def test_an_unfinished_goal_outlives_a_restart(tmp_path, private_file):
     path, one = tmp_path / "goal.json", Goals()
     one.back(path)
     one.now = Goal("collect ten prices", parts=["find", "note"], at=1, kept=["Rs 200"])
     one.note([], "half done", False)
-    assert path.stat().st_mode & 0o077 == 0
+    private_file(path)
     two = Goals()
     two.back(path)
     assert (two.now.text, two.now.at, two.now.kept) == ("collect ten prices", 1, ["Rs 200"])

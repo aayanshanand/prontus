@@ -16,12 +16,30 @@ uses local commands without an AI planner. Launch from Start or double-click `pr
 
 | Control | What it does |
 | --- | --- |
-| Ctrl + Alt + Space | Show or hide the window |
+| Ctrl + Alt + Space | Show or hide the floating bar |
 | Ctrl + Alt + M | Listen for one spoken request or cancel it |
 | Enter | Run the typed or transcribed request |
 | Ctrl + Alt + . | Stop a request, microphone session or screen recording |
 | Esc twice | Interrupt the running engine |
-| Tray menu | Show the app, speak, capture, view reminders, configure startup or quit |
+| Tray menu | Open Prontus, change bar size, speak, share a window, toggle replies or login, quit |
+
+**Home** opens the same dashboard as macOS. **Knows you** manages personal details, facts, custom
+phrases and learned plans. Use thumbs up or down to correct a result. **Models** includes the built-in
+practice tests and their report. These features use local lessons and saved plans. They do not retrain model weights.
+
+Open **Settings → Controls** for captures, voice ID, screen memory, and the Commands / OpenAI / Gemini
+selector. **Settings → API keys** saves credentials in Windows Credential Manager. Explicit cloud questions
+send the text you enter, even with the default offline command planner. Check model access, rate limits and
+billing with your provider. Speak replies uses Windows speech or Gemini Live audio during a call.
+
+- **Know your voice** asks for eight readings and downloads the speaker model on first use. It keeps a local voice
+  profile. Matching can make mistakes. The voice profile is not an authentication mechanism.
+- **Keep an eye on the screen** starts Windows OCR for the active window. Text stays in memory for up to
+  ten minutes. Stop clears the buffer. OCR requires an installed Windows OCR language.
+- **Share my screen and talk** prompts for one window and confirmation. Gemini receives images while the
+  selected window is in front, including any visible private content. It can answer about the last shared image.
+  The optional hands-free checkbox lets the microphone resume after replies and sends recognized transcripts
+  without review. Audio recognition runs locally. The Stop badge ends sharing. Live cannot issue desktop actions.
 
 Review is on by default. Clear the review checkbox to run a spoken request after a pause.
 The microphone turns off before local decoding finishes. **Screenshot** saves all displays and **Select area**
@@ -36,6 +54,7 @@ and MP4s. Closing the window leaves Prontus in the tray. Use **Quit Prontus** to
 .\prontus.cmd do --after 3 "type hello"
 .\prontus.cmd test --quick
 .\.venv\Scripts\python -X utf8 tests\real_windows.py --voice --capture
+.\.venv\Scripts\python -X utf8 tests\windows_services.py
 ```
 
 Switch to a blank editable field during the delay. The Windows test script checks the Qt window, tray,
@@ -49,8 +68,11 @@ are local to Prontus. Leave the tray app running for notifications. Git Bash com
 off by default. Enabled script requests appear for review. Settings, model files, local history and captures
 live under `.venv\data` unless `PRONTUS_HOME` is set. Back up this folder before replacing the environment.
 
-This preview does not include Apple services, external calendar sync, live AI screen sharing, continuous OCR
-history, speaker enrollment, drawing overlays or every Mac system action. The rest of this guide covers macOS.
+The service checks require the local speaker model. For an optional billable test of a generated image with
+both providers, use the same service script with `--cloud`. No desktop or microphone data is used in this test.
+
+Windows uses a selected foreground window for Live and OCR. Apple services, external calendar sync, full-display
+Live, freehand drawing and some Mac system actions are unavailable. The rest of this guide covers macOS.
 
 ![The main window](docs/window.png)
 

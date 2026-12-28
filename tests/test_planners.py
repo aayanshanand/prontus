@@ -125,7 +125,7 @@ def fake_claude(tmp_path, body):
     path = tmp_path / "claude"
     path.write_text(f"#!{sys.executable}\nimport json, os, sys\n{body}")
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
-    return str(path)
+    return [sys.executable, str(path)]
 
 
 def test_claude_code_uses_the_plan_not_a_stray_key(tmp_path, monkeypatch):

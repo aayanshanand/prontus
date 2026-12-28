@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from prontus.hindi import negated
+from prontus.private import writer
 from prontus.types import Element, Snapshot, Step
 
 OPEN_FOR = 600.0  # after ten quiet minutes it is a new conversation
@@ -94,8 +95,8 @@ class Goals:
             if g.reached or g.stopped:
                 self.path.unlink(missing_ok=True)
                 return
-            self.path.write_text(json.dumps({"at": time.time(), **{k: getattr(g, k) for k in ("text", "changes", "did", "parts", "kept", "reply")}, "part": g.at}, ensure_ascii=False))
-            self.path.chmod(0o600)
+            with writer(self.path) as out:
+                out.write(json.dumps({"at": time.time(), **{k: getattr(g, k) for k in ("text", "changes", "did", "parts", "kept", "reply")}, "part": g.at}, ensure_ascii=False))
         except OSError:
             pass
 

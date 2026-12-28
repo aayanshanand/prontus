@@ -39,7 +39,49 @@ def test_the_written_settings_file_loads(tmp_path):
     assert load(path).allow_scripts and load(path).keys == DEFAULT_KEYS
 
 
-def test_the_socket_is_private_and_survives_bad_input():
+def test_the_socket_is_private_and_survives_bad_input(tmp_path):
+    if os.name == "nt":
+        from types import SimpleNamespace
+
+        from PySide6.QtCore import QCoreApplication, QObject
+        from PySide6.QtNetwork import QLocalServer
+
+        from prontus import windows_control as pipe
+
+        app = QCoreApplication.instance() or QCoreApplication([])
+        window = QObject()
+        window.cfg = SimpleNamespace(home=tmp_path, allow_scripts=False)
+        shown = []
+        window.reveal = lambda: shown.append(True)
+        assert pipe.send(window.cfg, {"do": "show"}) is None
+        server = pipe.serve(window)
+        assert server.socketOptions() & QLocalServer.UserAccessOption
+        import sys
+
+        client = """
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+from prontus.windows_control import send
+cfg = SimpleNamespace(home=Path(sys.argv[1]))
+for message, expected in [({"nothing": 1}, False), ({"do": "x"*9000}, False), ({"do": "show"}, True)]:
+    result = send(cfg, message)
+    assert result["ok"] is expected and "No reply" not in result.get("message", ""), result
+"""
+        with subprocess.Popen([sys.executable, "-c", client, str(tmp_path)]) as proc:
+            import time
+
+            deadline = time.monotonic() + 20
+            while proc.poll() is None:
+                if time.monotonic() > deadline:
+                    proc.kill()
+                    pytest.fail("Timed out waiting for local pipe")
+                app.processEvents()
+                time.sleep(0.005)
+            assert proc.returncode == 0
+        assert shown == [True]
+        server.close()
+        return
     with tempfile.TemporaryDirectory(dir="/tmp") as short:  # socket paths have a length limit
         home = Path(short)
         assert control.call(home, {"do": "show"}) is None

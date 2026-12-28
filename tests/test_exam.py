@@ -72,12 +72,13 @@ def test_a_do_not_inside_a_longer_request_goes_to_a_model(script, done):
 
 # ---- learning
 
-def test_a_taught_command_runs_and_can_be_forgotten(tmp_path):
+def test_a_taught_command_runs_and_can_be_forgotten(tmp_path, private_file):
     mac, lessons = exam.world(), Lessons(tmp_path / "lessons.json")
     engine = Engine(mac, lessons=lessons)
     assert "Learned" in engine.run("when I say good night, turn on dark mode and mute").message
     assert engine.run("Good night!").ok and mac.log == ["system dark on", "system mute"]
-    assert Lessons(tmp_path / "lessons.json").means("good night") and (tmp_path / "lessons.json").stat().st_mode & 0o777 == 0o600
+    assert Lessons(tmp_path / "lessons.json").means("good night")
+    private_file(tmp_path / "lessons.json")
     engine.run("forget the command good night")
     assert lessons.means("good night") is None
 
@@ -120,12 +121,13 @@ def test_do_it_again():
     assert mac.log == ["system volume up"] * 3
 
 
-def test_history_keeps_no_secrets_and_can_be_off(tmp_path):
+def test_history_keeps_no_secrets_and_can_be_off(tmp_path, private_file):
     engine = Engine(exam.world(), history=History(tmp_path / "h.jsonl"))
     for said in ("volume up", "type my password is hunter2", "remember that my card is 4111 1111 1111 1111"):
         engine.run(said)
     text = (tmp_path / "h.jsonl").read_text()
-    assert "volume up" in text and "hunter2" not in text and "4111" not in text and (tmp_path / "h.jsonl").stat().st_mode & 0o777 == 0o600
+    assert "volume up" in text and "hunter2" not in text and "4111" not in text
+    private_file(tmp_path / "h.jsonl")
     engine.history.on = False
     engine.run("volume down")
     assert len(History(tmp_path / "h.jsonl").rows) == 1

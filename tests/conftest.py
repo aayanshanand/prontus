@@ -41,3 +41,28 @@ def mac():
     editor.menu = [("menuitem", "Export as PDF…"), ("menuitem", "Move to Trash")]
     term = SimApp("Terminal", [("field", "shell")])
     return SimBackend([editor, notes, mail, safari, term, SimApp("Google Chrome", []), SimApp("Visual Studio Code", [])])
+
+
+@pytest.fixture
+def private_file():
+    def check(path):
+        import os
+
+        if os.name != "nt":
+            assert path.stat().st_mode & 0o777 == 0o600
+            return
+        import win32api
+        import win32con
+        import win32security as sec
+
+        sd = sec.GetFileSecurity(str(path), sec.DACL_SECURITY_INFORMATION)
+        assert sd.GetSecurityDescriptorControl()[0] & sec.SE_DACL_PROTECTED
+        acl = sd.GetSecurityDescriptorDacl()
+        assert acl.GetAceCount() == 1
+        (kind, flags), mask, sid = acl.GetAce(0)
+        token = sec.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_QUERY)
+        assert kind == sec.ACCESS_ALLOWED_ACE_TYPE and not flags
+        assert sid == sec.GetTokenInformation(token, sec.TokenUser)[0]
+        assert mask & 1 and mask & 2  # FILE_READ_DATA and FILE_WRITE_DATA
+
+    return check

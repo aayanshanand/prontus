@@ -162,3 +162,70 @@ def test_diary_persists_and_delivers_once(tmp_path):
     assert reopened.due() == ["first", "meeting"]
     assert diary.due() == []
     assert diary.pending() == ["untimed"]
+
+
+def test_windows_credentials_round_trip(monkeypatch):
+    from prontus import windows_keys as keys
+
+    store = {}
+
+    def write(data, flags):
+        value = data["CredentialBlob"]
+        assert isinstance(value, str)
+        store[data["TargetName"]] = {"CredentialBlob": value.encode("utf-16-le")}
+
+    monkeypatch.setattr(keys.win32cred, "CredWrite", write)
+    monkeypatch.setattr(keys.win32cred, "CredRead", lambda name, kind: store[name])
+    monkeypatch.setattr(keys.win32cred, "CredDelete", lambda name, kind: store.pop(name))
+    keys.save("Gemini", "temporary-sample")
+    assert keys.read("Gemini") == "temporary-sample"
+    keys.save("Gemini", "")
+    assert not store
+
+
+@pytest.mark.parametrize("provider", ["Gemini", "OpenAI"])
+def test_explicit_question_has_no_ambient_context(monkeypatch, provider):
+    import io
+    import json
+
+    from prontus import windows_ai
+
+    def respond(request, timeout):
+        assert "temporary-sample" not in request.full_url
+        data = json.loads(request.data)
+        if provider == "Gemini":
+            assert data["contents"] == [{"parts": [{"text": "example"}]}]
+            return io.BytesIO(b'{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}')
+        assert not data["store"]
+        assert data["input"][0]["content"] == [{"type": "input_text", "text": "example"}]
+        return io.BytesIO(b'{"output":[{"content":[{"type":"output_text","text":"ok"}]}]}')
+
+    monkeypatch.setattr(windows_ai.urllib.request, "urlopen", respond)
+    assert windows_ai.answer(provider, "temporary-sample", "example") == "ok"
+
+
+def test_live_only_sends_selected_window(monkeypatch):
+    from prontus import live, windows_screen
+
+    sent = []
+    monkeypatch.setattr(live.Live, "_send", lambda *args: sent.append(args[1]))
+    monkeypatch.setattr(windows_screen, "resting", lambda _: False)
+    session = windows_screen.WindowLive("sample", object(), (1, 10), lambda *_: None, "test")
+    assert "tools" not in session._setup()
+    for current in [(1, 11), (2, 10), (1, 10)]:
+        monkeypatch.setattr(windows_screen, "current", lambda identity=current: identity)
+        session._send("audio", b"", "audio/pcm")
+        session._send("video", b"", "image/jpeg")
+    assert sent == ["video"]
+    session._over.set()
+    session._send("video", b"", "image/jpeg")
+    assert sent == ["video"]
+
+
+def test_windows_dashboard_uses_local_resources():
+    from prontus.windows_dashboard import page
+
+    content = page("<script>blocked</script>")
+    assert "default-src 'none'" in content and "<script>blocked</script>" not in content
+    assert "Tell your PC what to do" in content and 'window.prompt("desk", text)' in content
+    assert "Start when you log in" in content and "Keep sharing on" not in content

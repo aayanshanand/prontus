@@ -37,7 +37,7 @@ class ClaudeCode:
 
     about = ""
 
-    def __init__(self, model: str = "haiku", binary: str | None = None):
+    def __init__(self, model: str = "haiku", binary: str | list[str] | None = None):
         self.model = model or "haiku"
         self._binary = binary or _find()
         self._spare: subprocess.Popen | None = None
@@ -50,7 +50,8 @@ class ClaudeCode:
             raise PlannerError("Claude Code is not installed. See https://code.claude.com/docs, then run: claude")
         # Without this, an API key in the shell would quietly be billed instead of the owner's plan.
         env = {k: v for k, v in os.environ.items() if k not in {"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE"}}
-        cmd = [self._binary, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+        prefix = self._binary if isinstance(self._binary, list) else [self._binary]
+        cmd = [*prefix, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                "--include-partial-messages", "--model", self.model, "--effort", "low", "--system-prompt", SYSTEM + self.about,
                "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"]
         try:
@@ -134,7 +135,8 @@ class ClaudeCode:
         if not self._binary:
             raise PlannerError("Claude Code is not installed.")
         env = {k: v for k, v in os.environ.items() if k not in {"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE"}}
-        cmd = [self._binary, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+        prefix = self._binary if isinstance(self._binary, list) else [self._binary]
+        cmd = [*prefix, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                "--include-partial-messages", "--model", model, "--effort", "medium", "--system-prompt", system,
                "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"]
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

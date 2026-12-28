@@ -9,12 +9,13 @@ Saying our name first always gets through, for the day the owner has a cold; but
 from __future__ import annotations
 
 import json
-import os
 import re
 import threading
 import urllib.request
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+
+from prontus.private import writer
 
 MODEL = "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
 URL = f"https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/{MODEL}"
@@ -43,6 +44,10 @@ class Whose:
         self._lock = threading.Lock()
         self.on, self.lessons = True, None  # lessons: what was read so far while learning
         self._load()
+
+    @property
+    def has_profile(self) -> bool:
+        return self._file.exists()
 
     @property
     def known(self) -> bool:
@@ -138,7 +143,7 @@ class Whose:
     def _keep(self, loud: list, soft: list) -> None:
         self._marks = {"loud": [[round(float(x), 5) for x in m] for m in loud], "soft": [[round(float(x), 5) for x in m] for m in soft]}
         self._file.parent.mkdir(parents=True, exist_ok=True)
-        with os.fdopen(os.open(self._file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as out:
+        with writer(self._file, "w") as out:
             json.dump(self._marks, out)
 
     def forget(self) -> bool:

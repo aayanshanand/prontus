@@ -419,6 +419,10 @@ def _this_mac(home: Path) -> dict:
 
 
 def _open(what: str) -> None:
+    if sys.platform == "win32":
+        import os
+
+        os.startfile(what)  # noqa: S606 - fixed paths and service URLs only
     if sys.platform == "darwin":
         subprocess.run(["/usr/bin/open", what], check=False)
 

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import threading
 import time
 from collections import Counter
 from pathlib import Path
 
+from prontus.private import writer
 from prontus.types import Result
 
 MOST = 500
@@ -40,7 +40,7 @@ class History:
                 return
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
-                with os.fdopen(os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a", encoding="utf-8") as f:
+                with writer(self.path, "a") as f:
                     f.write(json.dumps(row, ensure_ascii=False) + "\n")
                 if self.path.stat().st_size > 2_000_000:
                     self._rewrite()
@@ -48,7 +48,7 @@ class History:
                 pass
 
     def _rewrite(self) -> None:
-        with os.fdopen(os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        with writer(self.path, "w") as f:
             f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in self.rows)
 
     def rate(self, said: str, good: bool) -> None:

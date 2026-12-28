@@ -24,32 +24,36 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from prontus import voice
+from prontus import voice, whose
 from prontus.backends.windows_desktop import Recorder
+from prontus.windows_assistant import Assistant
 from prontus.windows_shell import LOGO, Shortcuts, button, symbol
 
 STYLE = """
-QWidget {background:#f4f7f6; color:#132f30; font-family:'Segoe UI'; font-size:14px}
+QWidget {background:#181c1d; color:#edf3f2; font-family:'Segoe UI'; font-size:14px}
 QLabel#brand {font-size:21px; font-weight:700; letter-spacing:-0.5px}
-QLabel#muted {color:#496665;font-size:13px}
-QLabel#section {font-weight:600; color:#274745}
-QPushButton {background:#ffffff; border:1px solid #d4e1de; border-radius:10px;
- padding:10px 13px; font-weight:600; color:#164542}
-QPushButton:hover {background:#e0f4ee; border-color:#93d1c3}
-QPushButton:pressed {background:#c2ebe1}
-QPushButton:focus, QLineEdit:focus {border:2px solid #138d7c}
-QPushButton#primary {background:#00695f; color:white; border-color:#00695f}
-QPushButton#primary:hover {background:#00584e}
+QLabel#muted {color:#a3b1af;font-size:13px}
+QLabel#section {font-weight:600; color:#dce8e6}
+QPushButton {background:#262d2d; border:1px solid #3a4443; border-radius:10px;
+ padding:10px 13px; font-weight:600; color:#ebf2ef}
+QPushButton:hover {background:#324b48; border-color:#529386}
+QPushButton:pressed {background:#194340}
+QPushButton:focus, QLineEdit:focus {border:2px solid #3fd9bf}
+QPushButton#primary {background:#3fd9bf; color:#03231f; border-color:#3fd9bf}
+QPushButton#primary:hover {background:#6de4cf}
 QPushButton#plain {background:transparent;border:none;padding:8px}
-QPushButton#plain:hover {background:#e3edeb}
+QPushButton#plain:hover {background:#313837}
 QPushButton#recording {color:#a32525; background:#ffebea; border-color:#efa2a2}
-QPushButton:disabled {background:#dfe6e4;color:#627d7a}
-QLineEdit {background:white;border:1px solid #c6d8d5; border-radius:10px; padding:12px; font-size:16px}
-QCheckBox::indicator {width:16px; height:16px; border:1px solid #88aaa5; background:white; border-radius:5px}
+QPushButton:disabled {background:#222928;color:#869391}
+QLineEdit {background:#272c2c;border:1px solid #404948; border-radius:10px; padding:12px; font-size:16px}
+QCheckBox::indicator {width:16px; height:16px; border:1px solid #88aaa5; background:#272c2c; border-radius:5px}
 QCheckBox::indicator:checked {background:#007367; border:3px solid #bce5dc; width:12px; height:12px}
-QMenu {background:white;padding:5px;border:1px solid #cfddda}
+QPlainTextEdit {background:#272c2c; border:1px solid #404948; border-radius:11px; padding:10px; font-size:15px}
+QLineEdit#find {padding:6px; font-size:13px; border-radius:8px}
+QComboBox {padding:9px 15px; background:#272c2c; border:1px solid #46504e; border-radius:10px; font-weight:600}
+QMenu {background:#272c2c;padding:5px;border:1px solid #cfddda}
 QMenu::item {padding:8px 24px}
-QMenu::item:selected {background:#e0f4ee}
+QMenu::item:selected {background:#324b48}
 """
 
 
@@ -57,7 +61,7 @@ class Pulse(QWidget):
     """Draw the waveform from the current state. Respect reduced motion."""
     def __init__(self):
         super().__init__()
-        self.setFixedHeight(142)
+        self.setFixedHeight(122)
         self.level = 0.0
         self.state = "Ready"
         self.detail = "Type a request or use the microphone"
@@ -90,13 +94,13 @@ class Pulse(QWidget):
                 p.drawLine(QPointF(x, h/2-length), QPointF(x, h/2+length))
             p.setPen(QColor("#ffffff"))
             p.setFont(QFont("Segoe UI", 23, QFont.DemiBold))
-            p.drawText(25, 66, self.state)
+            p.drawText(25, 55, self.state)
             p.setPen(QColor("#c3eee6"))
             p.setFont(QFont("Segoe UI", 10))
-            p.drawText(26, 98, self.detail)
+            p.drawText(26, 87, self.detail)
 
 
-class Window(QWidget):
+class Window(Assistant, QWidget):
     def __init__(self, engine, cfg):
         super().__init__()
         self.engine, self.cfg = engine, cfg
@@ -107,7 +111,8 @@ class Window(QWidget):
         self.rec = engine.backend.recorder = Recorder()
         self.setWindowTitle(cfg.name)
         self.setWindowIcon(QIcon(str(LOGO)))
-        self.setMinimumWidth(690)
+        self.setMinimumWidth(740)
+        self.resize(780, 740)
         self.setStyleSheet(STYLE)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 18, 24, 20)
@@ -125,7 +130,8 @@ class Window(QWidget):
         header.addWidget(logo)
         header.addWidget(self.label(cfg.name, "brand"))
         header.addStretch()
-        header.addWidget(self.label("Offline" if cfg.offline else "Online enabled"))
+        self.connection = self.label("Offline" if cfg.offline else "Planner enabled")
+        header.addWidget(self.connection)
         header.addWidget(button("", "options", self.preferences, "plain"))
         header.addWidget(button("", "hide", self.dismiss, "plain"))
         self.pulse = Pulse()
@@ -145,6 +151,7 @@ class Window(QWidget):
         self.review.setCursor(Qt.PointingHandCursor)
         self.review.setToolTip("When unchecked, the first spoken request runs after a pause.")
         layout.addWidget(self.review)
+        self.tools(layout, row)
         layout.addWidget(self.label("Screen capture", "section"))
         controls = row()
         self.shot = button(" Screenshot", "camera", lambda: self.execute("take a screenshot"))
@@ -156,15 +163,41 @@ class Window(QWidget):
         self.status.setWordWrap(True)
         self.status.setMinimumHeight(36)
         layout.addWidget(self.status)
+        from prontus.windows_dashboard import Dashboard, at_login
+        from prontus.windows_palette import Palette
+
+        self.dashboard = Dashboard(self)
+        self.floating = Palette(self)
+        self.owner.on = cfg.own_voice
+        # Stop stays latched until the next command. Idle OCR and new Live sessions
+        # must still be able to take a foreground capture after cancellation.
+        interrupted = engine.backend.interrupted
+        engine.backend.interrupted = lambda: engine.running and interrupted()
+        self.engine.confirm = self.floating.approve
+        self.engine.on_target = lambda step, rect: self.events.put(("target", (step, rect), self.session))
+        self.engine.withdraw = lambda: self.events.put(("withdraw", None, self.session))
+        self.engine.backend.pause_on_mouse = cfg.pause_on_mouse
+        self.return_panel = False
         self.menu = QMenu(self)
-        self.menu.addAction(self.windowIcon(), "Show Prontus", self.reveal)
-        self.menu.addAction(symbol("mic"), "Speak", self.talk)
-        self.menu.addAction(symbol("camera"), "Screenshot", lambda: self.execute("take a screenshot"))
-        self.menu.addAction(symbol("folder"), "Open captures", self.captures)
-        self.menu.addAction(symbol("stop"), "Stop", self.stop)
-        self.menu.addAction(symbol("check"), "Pending reminders", self.reminders)
-        self.menu.addAction(symbol("options"), "Start at login…", self.autostart)
-        self.menu.addSeparator()
+        self.menu.setStyleSheet("""
+            QMenu {background:#20272d;color:#edf1f1;border:1px solid #495159;padding:5px;font:14px "Segoe UI"}
+            QMenu::item {padding:6px 18px 6px 25px;border-radius:6px}
+            QMenu::item:selected {background:#1a5cba}
+        """)
+        self.menu.addAction("Open Prontus…", self.dashboard.open_home)
+        self.menu.addAction("Show or hide the bar", self.floating.toggle)
+        self.menu.addAction("Microphone on or off", self.talk)
+        self.menu.addAction("Share my screen and talk", self.sharing)
+        self.menu.addAction("Small icon", lambda: self.set_option("tray", "mini"))
+        self.menu.addAction("Wide bar", lambda: self.set_option("tray", "wide"))
+        speech = self.menu.addAction("Speak replies")
+        login = self.menu.addAction("Start at login")
+        speech.setCheckable(True)
+        login.setCheckable(True)
+        self.menu.aboutToShow.connect(lambda: speech.setChecked(self.cfg.speak))
+        self.menu.aboutToShow.connect(lambda: login.setChecked(at_login()))
+        speech.triggered.connect(lambda on: self.set_option("speak", on))
+        login.triggered.connect(lambda on: self.set_option("login", on))
         self.menu.addAction("Quit Prontus", self.quit)
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
         self.tray.setToolTip(cfg.name)
@@ -196,6 +229,8 @@ class Window(QWidget):
         self.pulse.state, self.pulse.detail = name, detail
         self.pulse.setAccessibleName(f"{name}. {detail}")
         self.pulse.update()
+        if hasattr(self, "dashboard"):
+            self.dashboard.tell({"mood": "thinking" if self.busy else "listening" if self.listening else "idle"})
         self.tray.setToolTip(f"{self.cfg.name} · {name}" + (" · Recording" if self.rec.active else ""))
         self.mic.setText(" Cancel" if self.listening else " Speak")
         self.mic.setIcon(symbol("stop" if self.listening else "mic"))
@@ -204,6 +239,8 @@ class Window(QWidget):
             widget.setEnabled(not self.busy and not self.listening and not self.loading)
 
     def reveal(self):
+        self.return_panel = False
+        self.floating.hide()
         self.showNormal()
         self.raise_()
         self.activateWindow()
@@ -221,19 +258,59 @@ class Window(QWidget):
 
     def activate_tray(self, reason):
         if reason == QSystemTrayIcon.Trigger:
-            self.reveal()
+            self.dashboard.open_home()
 
     def preferences(self):
         self.menu.popup(self.mapToGlobal(self.rect().topRight()))
 
-    def autostart(self):
-        from prontus.windows_shell import shortcut
+    def set_option(self, name, value):
+        result = self.dashboard.desk.call("set", {"name": name, "value": value})
+        if "error" in result:
+            QMessageBox.warning(self, self.cfg.name, result["error"])
+        elif name == "tray":
+            self.floating.mode(value != "wide")
 
-        result = QMessageBox.question(self, self.cfg.name, "Start in the tray when you sign in to Windows?",
-                                      QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.Cancel)
-        if result != QMessageBox.Cancel:
-            shortcut(startup=True, enable=result == QMessageBox.Yes)
-            self.status.setText("Start at login enabled" if result == QMessageBox.Yes else "Start at login disabled")
+    def apply(self, cfg):
+        from prontus.config import PACE
+
+        old, self.cfg = self.cfg, cfg
+        self.engine.terminal, self.engine.confirm_all = cfg.terminal, cfg.confirm_all
+        self.engine.pace, self.engine.few = PACE[cfg.pace], cfg.few_questions
+        self.engine.history.on = cfg.history
+        self.engine.backend.pause_on_mouse = cfg.pause_on_mouse
+        self.owner.on = cfg.own_voice
+        if old.name != cfg.name:
+            self.engine.rename(cfg.name)
+            self.dashboard.setWindowTitle(cfg.name)
+            self.setWindowTitle(cfg.name)
+        if old.keys != cfg.keys:
+            app = QApplication.instance()
+            app.removeNativeEventFilter(self.hotkeys)
+            self.hotkeys.close()
+            self.hotkeys = Shortcuts(cfg.keys, self.dispatch)
+            app.installNativeEventFilter(self.hotkeys)
+        if old.tray != cfg.tray:
+            self.floating.mode(cfg.tray != "wide", False)
+        if old.speak != cfg.speak:
+            self.floating.speech.set()
+            self.live_audio()
+        self.destination()
+
+    def forget_voice(self):
+        self.silence()
+        self.session += 1
+        self.listener = None
+
+    def ask_from_window(self, text):
+        if self.listening or self.loading or self.busy:
+            return
+        self.dashboard.hide()
+        self.hide()
+        self.floating.mode(False)
+        if not self.live:
+            self.source.setCurrentIndex(0)
+        self.entry.setText(text)
+        self.submit()
 
     def notifications(self):
         import sqlite3
@@ -260,7 +337,7 @@ class Window(QWidget):
 
     def dispatch(self, action):
         if action == "show":
-            self.dismiss() if self.isVisible() else self.reveal()
+            self.floating.toggle()
         elif action == "stop":
             self.stop()
         elif action == "talk":
@@ -269,6 +346,17 @@ class Window(QWidget):
             self.execute(action)
 
     def stop(self):
+        self.floating.speech.set()
+        self.floating.target.hide()
+        if self.floating.pending:
+            self.floating.pending.reject()
+        if self.enrolling:
+            self.owner.lessons = None
+            self.enrolling = False
+            self.source.setEnabled(True)
+            self.floating.card.hide()
+        if self.live:
+            self.end_live()
         self.session += 1
         self.engine.stop()
         self.silence()
@@ -286,11 +374,14 @@ class Window(QWidget):
         if self.busy or self.loading:
             return
         if self.listening:
+            self.hands_free = self.listen_next = False
             self.session += 1
             self.silence()
             self.state()
             return
-        self.reveal()
+        self.floating.speech.set()
+        if not self.isVisible():
+            self.floating.mode(False, not self.hands_free)
         if not self.listener:
             self.loading = True
             self.state("Loading voice", "Preparing the offline speech model")
@@ -316,7 +407,7 @@ class Window(QWidget):
                 raise ValueError("Run install.cmd to download the offline speech model.")
             from prontus.windows_voice import Dictation
 
-            listener = Dictation(self.cfg, self.engine.backend.apps(), self.events)
+            listener = Dictation(self.cfg, self.engine.backend.apps(), self.events, self.owner)
             self.events.put(("loaded", listener, token))
         except Exception as exc:
             self.events.put(("error", str(exc), token))
@@ -324,14 +415,46 @@ class Window(QWidget):
     def tick(self):
         if self.record.objectName() == "recording" and not self.rec.active:
             self.finish_record()
+        self.floating.sync()
         while not self.events.empty():
             kind, value, token = self.events.get_nowait()
-            if kind == "done":
+            if kind == "target" and token == self.session:
+                self.floating.highlight(*value)
+            elif kind == "withdraw":
+                if self.floating.pending:
+                    self.floating.pending.reject()
+            elif kind == "approval":
+                if token == self.session and self.busy:
+                    self.floating.ask(*value)
+                else:
+                    value[2].set()
+            elif kind == "speech_error":
+                self.status.setText("Speech output unavailable. Check Windows audio settings.")
+            elif kind == "live":
+                if token == self.live_id:
+                    self.live_update(*value)
+            elif kind == "lesson":
+                if self.enrolling and token == self.session:
+                    self.lesson(value)
+            elif kind == "answer":
+                self.busy = False
+                self.source.setEnabled(True)
+                self.state()
+                if token == self.session:
+                    ok, text, request = value
+                    self.respond(self.source.currentText(), text)
+                    if ok:
+                        self.floating.speak(text)
+                    if ok and self.entry.text() == request:
+                        self.entry.clear()
+                else:
+                    self.respond("Cancelled", "Response discarded.")
+            elif kind == "done":
                 self.complete(value)
             elif kind == "loaded":
                 self.loading = False
-                self.listener = value
                 if token == self.session:
+                    self.listener = value
                     self.talk()
                 else:
                     self.state()
@@ -341,6 +464,7 @@ class Window(QWidget):
                     self.state()
                 continue
             elif kind == "error":
+                self.hands_free = self.listen_next = False
                 self.loading = False
                 self.silence()
                 self.state("Voice unavailable", "Check microphone access in Windows Settings")
@@ -358,19 +482,47 @@ class Window(QWidget):
                     self.silence()
                     self.state()
                     self.entry.setText(value)
-                    if self.review.isChecked():
+                    if self.live and self.hands_free:
+                        if self.live.view:
+                            self.submit()
+                        else:
+                            self.hands_free = self.listen_next = False
+                            self.status.setText("Sharing paused. Review your transcript before sending.")
+                    elif self.review.isChecked() or self.source.currentIndex() != 0:
                         self.status.setText("Check the transcript, then press Enter to run.")
                         self.entry.setFocus()
                     else:
                         self.submit()
 
     def submit(self):
-        self.execute(self.entry.text().strip())
+        request = self.entry.text().strip()
+        if not request or self.listening or self.busy or self.loading:
+            return
+        if self.enrolling:
+            self.lesson("Enrollment is in progress.")
+            return
+        if request.lower() in {"share my screen", "share my screen and talk"} and not self.live:
+            self.entry.clear()
+            self.sharing()
+        elif self.live and request.lower() in {"stop sharing", "stop screen sharing"}:
+            self.end_live()
+        elif self.source.currentIndex():
+            self.ask_cloud(request)
+        elif (whose.LEARN.fullmatch(request) and not self.owner.has_profile
+              or whose.FORGET.fullmatch(request) and self.owner.has_profile):
+            self.voice_id()
+        elif self.reader and request.lower() in {"what did i miss", "recent text", "what happened earlier"}:
+            self.recent()
+        else:
+            self.execute(request)
 
     def execute(self, request):
-        if not request or self.busy or self.loading or self.listening:
+        if not request or self.busy or self.loading or self.listening or self.enrolling:
             return
         self.busy = True
+        self.return_panel = self.isVisible()
+        self.floating.hide()
+        self.dashboard.hide()
         self.engine.backend.saved = None
         self.state("Working", "Press Esc twice to stop")
         self.hide()
@@ -401,11 +553,18 @@ class Window(QWidget):
             self.entry.clear()
         if self.engine.backend.saved:
             message = f"Saved  {self.engine.backend.saved}"
-        self.status.setText(message)
+        if not self.return_panel:
+            self.floating.mode(self.cfg.tray == "mini", False)
+        if self.return_panel and (request != "screenshot of an area" or not ok):
+            self.reveal()
+        self.respond("Prontus" if ok else "Could not complete request", message, request)
+        self.dashboard.tell({"finished": True, "mood": "done" if ok else "stopped"})
+        if ok:
+            self.floating.mark.result = time.monotonic() + 1.3
+            self.floating.speak(message)
+        self.status.setText("Ready" if ok else "Check the reply above.")
         self.record_ui()
         self.state()
-        if request != "screenshot of an area" or not ok:
-            self.reveal()
 
     def toggle_record(self):
         if self.rec.active:
@@ -447,8 +606,13 @@ class Window(QWidget):
         if self.quitting:
             return
         self.quitting = True
+        if self.reader:
+            self.reader.stop()
         self.stop()
         self.hotkeys.close()
+        self.floating.hide()
+        self.floating.badge.hide()
+        self.dashboard.hide()
         self.tray.hide()
         QApplication.instance().quit()
 
@@ -465,7 +629,8 @@ def run(engine, cfg, hidden=False):
     server = windows_control.serve(window)
     app.aboutToQuit.connect(window.quit)
     if not hidden or not window.tray.isSystemTrayAvailable():
-        window.reveal()
+        window.dashboard.open_home()
+        window.floating.mode(cfg.tray != "wide", False)
     code = app.exec()
     server.close()
     if engine.planner:

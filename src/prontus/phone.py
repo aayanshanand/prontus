@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hmac
 import json
-import os
 import queue
 import secrets
 import shutil
@@ -20,6 +19,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from prontus.engine import Engine
+from prontus.private import writer
 from prontus.types import Step
 
 PORT = 8787
@@ -38,7 +38,7 @@ def pairing_key(home: Path, renew: bool = False) -> str:
     if renew or not path.exists():
         home.mkdir(parents=True, exist_ok=True)
         path.unlink(missing_ok=True)
-        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+        with writer(path, "x") as f:
             f.write(secrets.token_urlsafe(32))
     return path.read_text().strip()
 

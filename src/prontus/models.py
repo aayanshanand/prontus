@@ -10,6 +10,7 @@ import re
 import shutil
 import statistics
 import subprocess
+import sys
 import time
 import urllib.request
 from collections.abc import Callable
@@ -64,6 +65,10 @@ def service_for(base: str) -> Service | None:
 # ---- keys live in the macOS Keychain, never in a file, a log or a command line
 
 def read_key(name: str) -> str | None:
+    if sys.platform == "win32" and name in SERVICES:
+        from prontus.windows_keys import read
+
+        return read(name.capitalize())
     try:
         done = subprocess.run(["/usr/bin/security", "find-generic-password", "-a", "prontus", "-s", f"prontus-{name}", "-w"],
                               capture_output=True, text=True, timeout=30)
@@ -82,6 +87,11 @@ def save_key(name: str, key: str) -> bool:
     """For the window. The key goes in through standard input, so it never shows up in the list of running programs."""
     if not re.fullmatch(r"[\w.\-]{12,300}", key):
         return False
+    if sys.platform == "win32" and name in SERVICES:
+        from prontus.windows_keys import save
+
+        save(name.capitalize(), key)
+        return read_key(name) == key
     line = f"add-generic-password -U -a prontus -s prontus-{name} -w {key}\n"
     try:
         done = subprocess.run(["/usr/bin/security", "-i"], input=line, capture_output=True, text=True, timeout=30)

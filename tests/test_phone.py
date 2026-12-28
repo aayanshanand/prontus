@@ -1,5 +1,4 @@
 import json
-import stat
 import threading
 import time
 import urllib.error
@@ -90,7 +89,7 @@ def test_the_page_holds_no_key_and_only_this_mac_can_connect(phone):
     server.server_close()
 
 
-def test_pairing_key_is_private_and_can_be_replaced(tmp_path):
+def test_pairing_key_is_private_and_can_be_replaced(tmp_path, private_file):
     key = pairing_key(tmp_path)
     assert len(key) > 40 and pairing_key(tmp_path) == key and pairing_key(tmp_path, renew=True) != key
-    assert stat.S_IMODE((tmp_path / "phone.key").stat().st_mode) == 0o600
+    private_file(tmp_path / "phone.key")
